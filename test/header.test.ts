@@ -205,6 +205,18 @@ describe('findYamlEndMarker', () => {
     expect(findYamlEndMarker(Buffer.from('a: 1\n...'))).toBe(-1);
     expect(findYamlEndMarker(Buffer.from('a: 1'))).toBe(-1);
   });
+
+  it('prefers the earliest marker when binary data contains an LF marker after a CRLF header', () => {
+    const header = Buffer.from('a: 1\r\n...\r\n');
+    const binary = Buffer.concat([
+      Buffer.from([0xd3, 0x42, 0x4c, 0x4b]),
+      Buffer.from('payload'),
+      Buffer.from('\n...\n'), // stray LF marker inside the binary block
+      Buffer.from('more'),
+    ]);
+    const buffer = Buffer.concat([header, binary]);
+    expect(findYamlEndMarker(buffer)).toBe(Buffer.from('a: 1').length);
+  });
 });
 
 describe('helpers', () => {

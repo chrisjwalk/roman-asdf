@@ -48,13 +48,19 @@ function endsWith(data: Uint8Array, needle: Buffer): boolean {
 /**
  * Find the YAML document-end marker (`\n...\n` or `\r\n...\r\n`).
  *
+ * The earliest match wins: in a CRLF file the real marker comes first,
+ * so a stray `\n...\n` byte pattern inside a later binary block must not
+ * be mistaken for the header end.
+ *
  * @returns Byte offset of the marker's first byte, or -1 if not found.
  */
 export function findYamlEndMarker(data: Uint8Array, startOffset = 0): number {
   const buf = asBuffer(data);
-  const index = buf.indexOf(LF_NEEDLE, startOffset);
-  if (index !== -1) return index;
-  return buf.indexOf(CRLF_NEEDLE, startOffset);
+  const lf = buf.indexOf(LF_NEEDLE, startOffset);
+  const crlf = buf.indexOf(CRLF_NEEDLE, startOffset);
+  if (lf === -1) return crlf;
+  if (crlf === -1) return lf;
+  return Math.min(lf, crlf);
 }
 
 /** Parsed ASDF YAML header. */
