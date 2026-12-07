@@ -50,7 +50,7 @@ resolved (`!core/ndarray-1.0.0` → `tag:stsci.edu:asdf/core/ndarray-1.0.0`).
 ### ndarray resolution
 
 `resolveNdarray(node, blocks)` maps ASDF datatypes
-(`float32`, `float64`, `uint8`, `uint16`, `uint32`, `int16`, `int32`) to the
+(`float32`, `float64`, `uint8`, `uint16`, `uint32`, `int8`, `int16`, `int32`) to the
 matching `TypedArray` and byte-swaps the data when the file's byteorder
 differs from your machine's. Returns `{ data, shape, datatype }`. Views are
 zero-copy whenever alignment allows.

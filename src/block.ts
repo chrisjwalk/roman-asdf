@@ -9,13 +9,14 @@
  *   bytes  4..5   headerSize uint16 (typically 48)
  *   bytes  6..9   flags uint32
  *   bytes 10..13  compression, 4-byte ASCII ("\0\0\0\0" = none, "zlib")
- *   bytes 14..21  allocatedSize uint64
- *   bytes 22..29  usedSize uint64 (uncompressed payload size)
- *   bytes 30..37  dataSize uint64 (payload size on disk)
- *   bytes 38..53  checksum, 16-byte MD5
+ *   bytes 14..21  allocatedSize uint64 (payload bytes on disk + padding)
+ *   bytes 22..29  usedSize uint64 (payload size on disk; compressed for
+ *                 zlib blocks, per the reference asdf implementation)
+ *   bytes 30..37  dataSize uint64 (uncompressed payload size)
+ *   bytes 38..53  checksum, 16-byte MD5 of the on-disk payload
  *
- * The payload follows at `offset + 6 + headerSize` and occupies `dataSize`
- * bytes on disk; decompressed it is `usedSize` bytes.
+ * The payload follows at `offset + 6 + headerSize` and occupies `usedSize`
+ * bytes on disk; decompressed it is `dataSize` bytes.
  */
 import { inflateSync } from 'node:zlib';
 
@@ -80,9 +81,9 @@ export function parseBlockAt(
   const checksum = buf.subarray(offset + 38, offset + 54);
   const payloadOffset = offset + 6 + headerSize;
 
-  if (dataSize > BigInt(buf.length - payloadOffset)) {
+  if (usedSize > BigInt(buf.length - payloadOffset)) {
     throw new AsdfError(
-      `block at offset ${offset} is truncated: payload needs ${dataSize} bytes on disk, only ${buf.length - payloadOffset} available`,
+      `block at offset ${offset} is truncated: payload needs ${usedSize} bytes on disk, only ${buf.length - payloadOffset} available`,
     );
   }
 
@@ -93,9 +94,9 @@ export function parseBlockAt(
         `block at offset ${offset}: uncompressed block has usedSize ${usedSize} but dataSize ${dataSize}`,
       );
     }
-    data = buf.subarray(payloadOffset, payloadOffset + Number(dataSize));
+    data = buf.subarray(payloadOffset, payloadOffset + Number(usedSize));
   } else if (compression === 'zlib') {
-    const raw = buf.subarray(payloadOffset, payloadOffset + Number(dataSize));
+    const raw = buf.subarray(payloadOffset, payloadOffset + Number(usedSize));
     let inflated: Buffer;
     try {
       inflated = inflateSync(raw);
@@ -105,9 +106,9 @@ export function parseBlockAt(
         { cause },
       );
     }
-    if (BigInt(inflated.length) !== usedSize) {
+    if (BigInt(inflated.length) !== dataSize) {
       throw new AsdfError(
-        `block at offset ${offset}: inflated payload is ${inflated.length} bytes, expected usedSize ${usedSize}`,
+        `block at offset ${offset}: inflated payload is ${inflated.length} bytes, expected dataSize ${dataSize}`,
       );
     }
     data = inflated;
@@ -144,7 +145,7 @@ export function parseBlocks(buffer: Uint8Array, startOffset = 0): AsdfBlock[] {
     if (offset === -1) break;
     const block = parseBlockAt(buffer, offset, blocks.length);
     blocks.push(block);
-    search = block.payloadOffset + Number(block.dataSize);
+    search = block.payloadOffset + Number(block.usedSize);
     if (search <= offset) break; // defensive: no forward progress
   }
   return blocks;

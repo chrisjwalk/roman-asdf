@@ -15,7 +15,14 @@ export type ByteOrder = 'little' | 'big';
 
 /** ASDF datatypes supported by the ndarray resolver. */
 export type AsdfDatatype =
-  'float32' | 'float64' | 'uint8' | 'uint16' | 'uint32' | 'int16' | 'int32';
+  | 'float32'
+  | 'float64'
+  | 'uint8'
+  | 'uint16'
+  | 'uint32'
+  | 'int8'
+  | 'int16'
+  | 'int32';
 
 /**
  * A YAML node carrying a custom ASDF tag, as produced by the header parser.

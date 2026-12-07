@@ -40,8 +40,9 @@ describe('parseBlockAt', () => {
     const block = parseBlockAt(blockBuffer, 0);
 
     expect(block.compression).toBe('zlib');
-    expect(block.usedSize).toBe(BigInt(payload.length));
-    expect(block.dataSize).toBeLessThan(BigInt(payload.length)); // actually compressed
+    // usedSize = payload on disk (compressed), dataSize = uncompressed size
+    expect(block.usedSize).toBeLessThan(BigInt(payload.length));
+    expect(block.dataSize).toBe(BigInt(payload.length));
     expect(Array.from(block.data)).toEqual(Array.from(payload));
   });
 

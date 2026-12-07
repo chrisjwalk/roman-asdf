@@ -84,6 +84,7 @@ describe('resolveNdarray', () => {
       { datatype: 'uint8', values: [1, 255] },
       { datatype: 'uint16', values: [1, 65535] },
       { datatype: 'uint32', values: [1, 4294967295] },
+      { datatype: 'int8', values: [-128, 127] },
       { datatype: 'int16', values: [-32768, 32767] },
       { datatype: 'int32', values: [-2147483648, 2147483647] },
     ];

@@ -20,6 +20,11 @@ const REAL_FILE = readFileSync(
   new URL('./fixtures/real-asdf-6.asdf', import.meta.url),
 );
 
+/** Same file with its float32 block zlib-compressed by the reference asdf. */
+const ZLIB_FILE = readFileSync(
+  new URL('./fixtures/real-asdf-6-zlib.asdf', import.meta.url),
+);
+
 describe('real asdf 6.x file (written by the reference implementation)', () => {
   it('parses the header and both blocks end to end', () => {
     const parsed = parseAsdfBuffer(REAL_FILE);
@@ -63,6 +68,22 @@ describe('real asdf 6.x file (written by the reference implementation)', () => {
     expect(resolved.shape).toEqual([2, 2, 2]);
     expect(resolved.datatype).toBe('uint8');
     expect(Array.from(resolved.data)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('parses a zlib-compressed block written by the reference implementation', () => {
+    const parsed = parseAsdfBuffer(ZLIB_FILE);
+    expect(parsed.blocks).toHaveLength(1);
+
+    const block = parsed.blocks[0];
+    expect(block?.compression).toBe('zlib');
+    // usedSize = compressed payload on disk, dataSize = uncompressed size.
+    expect(block?.usedSize).toBeLessThan(block?.dataSize ?? 0n);
+
+    const tree = unwrapTag(parsed.tree) as { data: TaggedValue };
+    const resolved = resolveNdarray(tree.data, parsed.blocks);
+    expect(resolved.shape).toEqual([1000]);
+    expect(Array.from(resolved.data).slice(0, 4)).toEqual([0, 1, 2, 3]);
+    expect(resolved.data[999]).toBe(999);
   });
 
   it('openAsdf reads and parses the same file from disk', async () => {
