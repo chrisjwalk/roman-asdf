@@ -91,6 +91,30 @@ for (const product of products) {
 }
 ```
 
+## CLI
+
+The package ships a CLI — run `roman-asdf` with no arguments for the
+interactive terminal explorer (TUI), or use the scriptable subcommands:
+
+```bash
+roman-asdf file.asdf                    # interactive explorer (TUI)
+roman-asdf inspect file.asdf            # header, tree, block summary
+roman-asdf ndarray file.asdf data       # shape, dtype, stats, preview
+roman-asdf render file.asdf data -o data.png   # PNG preview ("pretty pictures")
+roman-asdf render file.asdf ramp --frame 7 --colormap gray --min 0 --max 1000
+roman-asdf inspect https://…/ramp.asdf  # remote metadata via Range requests
+roman-asdf mast search "SGR A*"         # search Roman observations
+roman-asdf mast products <obsid>        # list data products
+roman-asdf mast download <dataURI>      # print a direct download URL
+```
+
+`render` writes an 8-bit PNG with a viridis or gray colormap, stretched
+between the 1–99 percentiles by default (`--min`/`--max` override). For
+
+> 2D arrays like ramps, `--frame` picks the group (default: the last,
+> most-exposed one). Add `--json` to most commands for machine-readable
+> output.
+
 ## Development
 
 ```bash
