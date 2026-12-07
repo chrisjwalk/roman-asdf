@@ -80,24 +80,27 @@ export function buildBlock(options: BuildBlockOptions): Buffer {
     compression = 'none',
     headerSize = 48,
     flags = 0,
-    checksum = createHash('md5').update(payload).digest(),
     allocateExtra = 0,
   } = options;
   if (headerSize < 48) throw new Error('headerSize must be >= 48');
-  if (checksum.length !== 16) throw new Error('checksum must be 16 bytes');
 
   const onDisk = compression === 'zlib' ? deflateSync(payload) : payload;
   const allocated = onDisk.length + allocateExtra;
+  const checksum =
+    options.checksum ?? createHash('md5').update(onDisk).digest();
+  if (checksum.length !== 16) throw new Error('checksum must be 16 bytes');
 
-  // magic (4) + headerSize field (2) + headerSize bytes of header
+  // magic (4) + headerSize field (2) + headerSize bytes of header.
+  // Per the reference asdf implementation: usedSize = payload size on disk,
+  // dataSize = uncompressed size, checksum over the on-disk payload.
   const header = Buffer.alloc(6 + headerSize);
   header.set(BLOCK_MAGIC_BYTES, 0);
   header.writeUInt16BE(headerSize, 4);
   header.writeUInt32BE(flags, 6);
   header.write(compression === 'zlib' ? 'zlib' : '\0\0\0\0', 10, 'latin1');
   header.writeBigUInt64BE(BigInt(allocated), 14);
-  header.writeBigUInt64BE(BigInt(payload.length), 22);
-  header.writeBigUInt64BE(BigInt(onDisk.length), 30);
+  header.writeBigUInt64BE(BigInt(onDisk.length), 22);
+  header.writeBigUInt64BE(BigInt(payload.length), 30);
   header.set(checksum, 38);
 
   return Buffer.concat([header, onDisk, Buffer.alloc(allocateExtra)]);
