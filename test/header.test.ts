@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ASDF_MAGIC,
+  dumpAsdfTree,
   findYamlEndMarker,
   isNdarrayTag,
   isTagged,
@@ -216,6 +217,53 @@ describe('findYamlEndMarker', () => {
     ]);
     const buffer = Buffer.concat([header, binary]);
     expect(findYamlEndMarker(buffer)).toBe(Buffer.from('a: 1').length);
+  });
+});
+
+describe('dumpAsdfTree', () => {
+  it('renders tag-wrapped nodes as real YAML tags', () => {
+    const tree = {
+      root: {
+        $tag: 'tag:stsci.edu:asdf/core/asdf-1.1.0',
+        value: {
+          data: {
+            $tag: '!core/ndarray-1.0.0',
+            value: { source: 0, shape: [2, 3] },
+          },
+          pointing: { $tag: '!roman/pointing-1.0.0', value: 'SKY' },
+          uri: {
+            $tag: 'asdf://stsci.edu/datamodels/roman/tags/ramp-2.2.0',
+            value: { meta: { telescope: 'ROMAN' } },
+          },
+          plain: [1, 2, 3],
+        },
+      },
+    };
+    const yaml = dumpAsdfTree(tree);
+    expect(yaml).toContain('!<tag:stsci.edu:asdf/core/asdf-1.1.0>');
+    expect(yaml).toContain('!core/ndarray-1.0.0');
+    expect(yaml).toContain('!roman/pointing-1.0.0 SKY');
+    expect(yaml).toContain(
+      '!<asdf://stsci.edu/datamodels/roman/tags/ramp-2.2.0>',
+    );
+    expect(yaml).toContain('- 1');
+  });
+
+  it('round-trips a parsed header through dump', () => {
+    const parsed = parseAsdfHeader(headerBuffer(REAL_STYLE_HEADER));
+    const yaml = dumpAsdfTree(parsed.tree);
+    // %TAG-resolved tags dump in their verbatim URI form.
+    expect(yaml).toContain('!<tag:stsci.edu:asdf/core/asdf-1.1.0>');
+    expect(yaml).toContain('!<tag:stsci.edu:asdf/core/ndarray-1.0.0>');
+    expect(yaml).toContain('shape:');
+    expect(yaml).toContain('- 2');
+    expect(yaml).not.toContain('$tag');
+  });
+
+  it('dumps untagged trees as plain YAML', () => {
+    expect(dumpAsdfTree({ a: 1, b: [true, null] })).toBe(
+      'a: 1\nb:\n  - true\n  - null\n',
+    );
   });
 });
 
