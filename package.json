@@ -1,6 +1,6 @@
 {
   "name": "roman-asdf",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Lightweight, zero-bloat TypeScript parser for ASDF files from NASA's Nancy Grace Roman Space Telescope, with an optional MAST REST client",
   "type": "module",
   "engines": {
