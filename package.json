@@ -19,6 +19,9 @@
     }
   },
   "main": "./dist/index.js",
+  "bin": {
+    "roman-asdf": "./dist/cli.js"
+  },
   "files": [
     "dist",
     "README.md",
@@ -57,17 +60,21 @@
   },
   "homepage": "https://chrisjwalk.github.io/roman-asdf",
   "dependencies": {
-    "js-yaml": "^4.1.0"
+    "ink": "^7.1.1",
+    "js-yaml": "^4.1.0",
+    "react": "^19.3.1"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.0",
     "@commitlint/config-conventional": "^19.8.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.17.0",
+    "@types/react": "^19.3.3",
     "@vitest/coverage-v8": "^3.2.0",
     "eslint": "^9.0.0",
     "eslint-config-prettier": "^10.0.0",
     "husky": "^9.1.0",
+    "ink-testing-library": "^4.0.0",
     "lint-staged": "^16.0.0",
     "prettier": "^3.5.0",
     "tsup": "^8.5.0",
