@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>roman-asdf — ASDF parser for NASA's Nancy Grace Roman Space Telescope</title>
+  <meta name="description" content="Lightweight, zero-bloat TypeScript parser for ASDF files from NASA's Nancy Grace Roman Space Telescope, with an optional MAST REST client.">
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --panel: #ffffff;
+      --text: #1c1c1c;
+      --muted: #5f5f5a;
+      --accent: #1f4e8c;
+      --accent-soft: #e8eef6;
+      --code-bg: #111418;
+      --code-text: #e6e8ea;
+      --code-comment: #8b949e;
+      --code-keyword: #ff7b72;
+      --code-string: #a5d6ff;
+      --code-fn: #d2a8ff;
+      --border: #e2e2dd;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101216;
+        --panel: #171a20;
+        --text: #e6e8ea;
+        --muted: #9aa1ab;
+        --accent: #7fb2e8;
+        --accent-soft: #1c2636;
+        --border: #2a2f38;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      padding: 4rem 1.25rem 2.5rem;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--accent-soft), transparent);
+    }
+    h1 { margin: 0 0 .5rem; font-size: 2.75rem; letter-spacing: -.02em; }
+    .tagline { color: var(--muted); font-size: 1.15rem; max-width: 46rem; margin: 0 auto; }
+    .links { margin-top: 1.25rem; display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      padding: .35rem .8rem;
+      border-radius: 999px;
+      font-size: .9rem;
+    }
+    .links a:hover { border-color: var(--accent); }
+    main { max-width: 56rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+    section { margin-bottom: 3.5rem; }
+    h2 { font-size: 1.6rem; letter-spacing: -.01em; margin: 0 0 1rem; }
+    h2::before { content: "▍"; color: var(--accent); margin-right: .4rem; }
+    h3 { font-size: 1.1rem; margin: 1.75rem 0 .5rem; }
+    p, li { color: var(--text); }
+    .muted { color: var(--muted); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .9em;
+    }
+    :not(pre) > code {
+      background: var(--accent-soft);
+      border-radius: 4px;
+      padding: .1em .35em;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: .875rem;
+      line-height: 1.55;
+    }
+    pre code { color: inherit; background: none; padding: 0; }
+    .c { color: var(--code-comment); }
+    .k { color: var(--code-keyword); }
+    .s { color: var(--code-string); }
+    .f { color: var(--code-fn); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.15rem;
+    }
+    .card strong { display: block; margin-bottom: .3rem; }
+    .card p { margin: 0; font-size: .92rem; color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .92rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td { text-align: left; padding: .5rem .8rem; border-bottom: 1px solid var(--border); }
+    th { background: var(--accent-soft); }
+    tr:last-child td { border-bottom: none; }
+    td code { color: var(--accent); background: none; padding: 0; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 1.25rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    @media (max-width: 600px) {
+      h1 { font-size: 2rem; }
+      pre { font-size: .8rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>roman-asdf</h1>
+    <p class="tagline">Lightweight, zero-bloat TypeScript parser for <strong>ASDF</strong> (Advanced Scientific Data Format) files from NASA&rsquo;s Nancy Grace Roman Space Telescope — plus an optional MAST REST client.</p>
+    <div class="links">
+      <a href="https://github.com/chrisjwalk/roman-asdf">GitHub</a>
+      <a href="https://www.npmjs.com/package/roman-asdf">npm</a>
+      <a href="https://github.com/chrisjwalk/roman-asdf/blob/main/README.md">README</a>
+      <a href="https://github.com/chrisjwalk/roman-asdf/blob/main/LICENSE">MIT License</a>
+    </div>
+  </header>
+
+  <main>
+    <section id="install">
+      <h2>Install</h2>
+      <pre><code>npm install roman-asdf</code></pre>
+      <p class="muted">ESM-first, <strong>Node.js 20+</strong>. The only runtime dependency is <code>js-yaml</code> — no image, FITS or astronomy libraries.</p>
+    </section>
+
+    <section id="features">
+      <h2>Why roman-asdf</h2>
+      <div class="grid">
+        <div class="card"><strong>Zero bloat</strong><p>One runtime dependency; block parsing, ndarray hydration and remote peeking use Node builtins only.</p></div>
+        <div class="card"><strong>Roman-ready</strong><p>Custom ASDF tags (<code>!core/ndarray</code>, <code>!wcs/…</code>, Roman <code>asdf://</code> URIs) parse cleanly and are preserved.</p></div>
+        <div class="card"><strong>Real-file verified</strong><p>Tested end to end against files written by the reference <code>asdf</code> 6.x Python implementation.</p></div>
+        <div class="card"><strong>Strict TypeScript</strong><p>Full <code>.d.ts</code> output, dual exports: <code>roman-asdf</code> and <code>roman-asdf/mast</code>.</p></div>
+      </div>
+    </section>
+
+    <section id="parse">
+      <h2>Parsing local files</h2>
+      <pre><code><span class="k">import</span> { openAsdf, unwrapTag, resolveNdarray } <span class="k">from</span> <span class="s">'roman-asdf'</span>;
+
+<span class="k">const</span> asdf = <span class="k">await</span> <span class="f">openAsdf</span>(<span class="s">'r0000101001001001001_01101_0001_WFI01_ramp.asdf'</span>);
+
+<span class="f">console</span>.<span class="f">log</span>(asdf.version);      <span class="c">// e.g. "1.0.0"</span>
+<span class="f">console</span>.<span class="f">log</span>(asdf.blocks.length); <span class="c">// binary blocks</span>
+
+<span class="c">// The tree is plain data; custom ASDF tags are wrapped as { $tag, value }.</span>
+<span class="k">const</span> tree = <span class="f">unwrapTag</span>(asdf.tree);
+
+<span class="c">// Hydrate a science array into a TypedArray:</span>
+<span class="k">const</span> science = <span class="f">resolveNdarray</span>(tree.data, asdf.blocks);
+<span class="f">console</span>.<span class="f">log</span>(science.shape);                        <span class="c">// e.g. [8, 4096, 4096]</span>
+<span class="f">console</span>.<span class="f">log</span>(science.data <span class="k">instanceof</span> Float32Array); <span class="c">// true</span></code></pre>
+      <p class="muted">Parse a buffer you already hold with <code>parseAsdfBuffer(buffer)</code>. Both return <code>{ version, tree, yamlText, yamlEnd, blocks }</code>. ndarray resolution maps ASDF datatypes (<code>float32</code>, <code>float64</code>, <code>uint8</code>, <code>uint16</code>, <code>uint32</code>, <code>int16</code>, <code>int32</code>) to TypedArrays and byte-swaps when the file&rsquo;s byteorder differs from your machine — zero-copy whenever alignment allows.</p>
+    </section>
+
+    <section id="peek">
+      <h2>Peeking at remote files</h2>
+      <p class="muted">Read the metadata of a remote ASDF file without downloading its pixel blocks — Range requests grow until the YAML header is complete (2&nbsp;MB cap):</p>
+      <pre><code><span class="k">import</span> { peekAsdfUrl } <span class="k">from</span> <span class="s">'roman-asdf'</span>;
+
+<span class="k">const</span> meta = <span class="k">await</span> <span class="f">peekAsdfUrl</span>(<span class="s">'https://mast.stsci.edu/…/r00001_ramp.asdf'</span>);
+<span class="f">console</span>.<span class="f">log</span>(meta.version, meta.bytesFetched);
+<span class="f">console</span>.<span class="f">log</span>(meta.tree);</code></pre>
+    </section>
+
+    <section id="mast">
+      <h2>Querying MAST</h2>
+      <p class="muted">The <code>roman-asdf/mast</code> subpath exports a small typed client for the MAST REST API:</p>
+      <pre><code><span class="k">import</span> {
+  searchRomanObservations,
+  getObservationProducts,
+  getMastDownloadUrl,
+} <span class="k">from</span> <span class="s">'roman-asdf/mast'</span>;
+
+<span class="k">const</span> observations = <span class="k">await</span> <span class="f">searchRomanObservations</span>({
+  targetName: <span class="s">'SGR A*'</span>,
+  limit: 10,
+});
+
+<span class="k">const</span> products = <span class="k">await</span> <span class="f">getObservationProducts</span>(observations[0].obsID);
+<span class="k">for</span> (<span class="k">const</span> product <span class="k">of</span> products) {
+  <span class="f">console</span>.<span class="f">log</span>(product.productFilename, product.productSubGroupDescription);
+  <span class="f">console</span>.<span class="f">log</span>(<span class="f">getMastDownloadUrl</span>(product.dataURI));
+}</code></pre>
+    </section>
+
+    <section id="api">
+      <h2>API</h2>
+      <h3>roman-asdf</h3>
+      <table>
+        <tr><th>Export</th><th>Description</th></tr>
+        <tr><td><code>openAsdf(path)</code></td><td>Read and parse an ASDF file from disk.</td></tr>
+        <tr><td><code>parseAsdfBuffer(buffer)</code></td><td>Parse a complete ASDF file held in memory.</td></tr>
+        <tr><td><code>parseAsdfHeader(buffer)</code></td><td>Parse just the YAML header; tagged nodes become <code>{ $tag, value }</code>.</td></tr>
+        <tr><td><code>findYamlEndMarker(buffer)</code></td><td>Locate the YAML document-end marker (<code>\n...\n</code> / <code>\r\n...\r\n</code>).</td></tr>
+        <tr><td><code>parseBlocks(buffer, yamlEnd)</code></td><td>Parse every binary block (headers + decompressed payloads).</td></tr>
+        <tr><td><code>parseBlockAt(buffer, offset)</code></td><td>Parse one block at a byte offset.</td></tr>
+        <tr><td><code>resolveNdarray(node, blocks)</code></td><td>Hydrate an ndarray node into a TypedArray.</td></tr>
+        <tr><td><code>peekAsdfUrl(url)</code></td><td>Fetch only a remote file&rsquo;s YAML header via Range requests.</td></tr>
+        <tr><td><code>isTagged / unwrapTag / isNdarrayTag</code></td><td>Helpers for navigating tag-wrapped trees.</td></tr>
+        <tr><td><code>AsdfError</code></td><td>Error type for malformed or unsupported ASDF input.</td></tr>
+      </table>
+      <h3>roman-asdf/mast</h3>
+      <table>
+        <tr><th>Export</th><th>Description</th></tr>
+        <tr><td><code>searchRomanObservations(options)</code></td><td>Search MAST CAOM, restricted to <code>obs_collection: ROMAN</code>.</td></tr>
+        <tr><td><code>getObservationProducts(obsid)</code></td><td>List an observation&rsquo;s data products (filename, subgroup, dataURI, size).</td></tr>
+        <tr><td><code>getMastDownloadUrl(dataURI)</code></td><td>Build the direct download URL for a MAST data URI.</td></tr>
+      </table>
+    </section>
+
+    <section id="develop">
+      <h2>Development</h2>
+      <pre><code>npm install       <span class="c"># install dependencies (also sets up husky hooks)</span>
+npm test          <span class="c"># run all tests</span>
+npm run typecheck <span class="c"># strict TS check</span>
+npm run lint      <span class="c"># eslint — zero warnings is the standard</span>
+npm run coverage  <span class="c"># tests + per-file coverage thresholds</span>
+npm run build     <span class="c"># bundle to dist/ with .d.ts output</span></code></pre>
+      <p class="muted">Contributions welcome — see <a href="https://github.com/chrisjwalk/roman-asdf/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Every commit references a GitHub issue; every release is conventional-commit driven with staged npm publishing.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>roman-asdf &middot; © 2026 Christopher J. Walker &middot; <a href="https://github.com/chrisjwalk/roman-asdf/blob/main/LICENSE">MIT</a> &middot; Not affiliated with NASA or STScI</p>
+  </footer>
+</body>
+</html>
