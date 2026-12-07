@@ -1,0 +1,78 @@
+{
+  "name": "roman-asdf",
+  "version": "0.1.0",
+  "description": "Lightweight, zero-bloat TypeScript parser for ASDF files from NASA's Nancy Grace Roman Space Telescope, with an optional MAST REST client",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./mast": {
+      "types": "./dist/mast.d.ts",
+      "import": "./dist/mast.js",
+      "default": "./dist/mast.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
+    "lint": "eslint src test",
+    "format": "prettier --write .",
+    "pack": "npm pack --pack-destination dist",
+    "prepare": "husky"
+  },
+  "keywords": [
+    "asdf",
+    "roman",
+    "nasa",
+    "astronomy",
+    "telescope",
+    "ndarray",
+    "mast",
+    "stsci",
+    "fits"
+  ],
+  "author": "Christopher J. Walker",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chrisjwalk/roman-asdf.git"
+  },
+  "bugs": {
+    "url": "https://github.com/chrisjwalk/roman-asdf/issues"
+  },
+  "homepage": "https://github.com/chrisjwalk/roman-asdf#readme",
+  "dependencies": {
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^20.17.0",
+    "@vitest/coverage-v8": "^3.2.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "husky": "^9.1.0",
+    "lint-staged": "^16.0.0",
+    "prettier": "^3.5.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^3.2.0"
+  }
+}

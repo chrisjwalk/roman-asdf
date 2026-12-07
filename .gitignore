@@ -1,0 +1,22 @@
+# Node
+node_modules/
+
+# Build
+dist/
+
+# Logs
+*.log
+npm-debug.log
+
+# Environment
+.env
+
+# Editor
+.vscode/
+.idea/
+.DS_Store
+
+# Test coverage
+coverage/
+
+tmp/
