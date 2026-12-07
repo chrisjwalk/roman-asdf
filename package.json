@@ -55,7 +55,7 @@
   "bugs": {
     "url": "https://github.com/chrisjwalk/roman-asdf/issues"
   },
-  "homepage": "https://github.com/chrisjwalk/roman-asdf#readme",
+  "homepage": "https://chrisjwalk.github.io/roman-asdf",
   "dependencies": {
     "js-yaml": "^4.1.0"
   },
