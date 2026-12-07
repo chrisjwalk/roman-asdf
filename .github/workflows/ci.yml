@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write # sticky-pull-request-comment
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint commit messages (PRs)
+        if: github.event_name == 'pull_request'
+        run: npx commitlint --from "origin/${{ github.base_ref }}" --to HEAD --verbose
+
+      - name: Test
+        run: npm test
+
+      - name: Test with coverage
+        run: npm run coverage
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack
+        run: npm run pack
+
+      - name: Smoke test tarball
+        run: |
+          # Use an absolute path — a bare dist/...tgz is parsed as npm's git-host shorthand
+          TGZ=$(ls "$PWD"/dist/roman-asdf-*.tgz)
+          mkdir -p /tmp/tarball-test
+          npm install --prefix /tmp/tarball-test "$TGZ"
+          cd /tmp/tarball-test
+          node --input-type=module -e "import('roman-asdf').then(async (m) => { const mast = await import('roman-asdf/mast'); if (!m.parseAsdfBuffer || !mast.getMastDownloadUrl) process.exit(1); console.log('tarball ok'); })"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+
+      - name: Coverage summary
+        if: always()
+        continue-on-error: true
+        uses: irongut/CodeCoverageSummary@v1.3.0
+        with:
+          filename: coverage/cobertura-coverage.xml
+          badge: false
+          fail_below_min: false
+          format: markdown
+          output: both
+          thresholds: '60 80'
+
+      - name: Check for coverage results
+        id: coverage
+        if: always()
+        run: |
+          [ -f code-coverage-results.md ] && echo "exists=true" >> $GITHUB_OUTPUT || echo "exists=false" >> $GITHUB_OUTPUT
+
+      - name: Annotate coverage report
+        if: always() && github.event_name == 'pull_request' && steps.coverage.outputs.exists == 'true'
+        run: |
+          echo "> [!NOTE]" > coverage-note.md
+          echo "> Per-file thresholds (lines/statements 80%, functions 60%, branches 70%) are enforced by vitest." >> coverage-note.md
+          echo "" >> coverage-note.md
+          cat code-coverage-results.md >> coverage-note.md
+          mv coverage-note.md code-coverage-results.md
+
+      - name: Write coverage to job summary
+        if: always() && steps.coverage.outputs.exists == 'true'
+        run: cat code-coverage-results.md >> $GITHUB_STEP_SUMMARY
+
+      - name: Add coverage PR comment
+        if: always() && github.event_name == 'pull_request' && steps.coverage.outputs.exists == 'true'
+        uses: marocchino/sticky-pull-request-comment@v3
+        with:
+          recreate: true
+          path: code-coverage-results.md

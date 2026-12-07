@@ -1,0 +1,129 @@
+name: Release
+
+# One workflow, two jobs:
+#   release-please — computes versions, opens/updates the release PR, and on
+#     merge creates the tag + GitHub Release (GITHUB_TOKEN)
+#   release — builds the package and ships it to npm, gated on release_created.
+#
+# They share a workflow because events fired by an action using GITHUB_TOKEN
+# (like release: published) do NOT trigger other workflows — same-workflow
+# job gating is the canonical release-please pattern.
+on:
+  push:
+    branches: [main]
+  # Recovery/manual re-ship: run with a tag, e.g. roman-asdf-v0.1.0
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to re-ship (e.g. roman-asdf-v0.1.0)'
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write # npm trusted publishing (OIDC)
+
+jobs:
+  release-please:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    needs: release-please
+    # always(): job conditions get an implicit success() gate over needs —
+    # release-please is skipped on workflow_dispatch, which would otherwise
+    # skip this job too
+    if: |
+      always() && (
+        github.event_name == 'workflow_dispatch' ||
+        needs.release-please.outputs.release_created == 'true'
+      )
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+          else
+            TAG="${{ needs.release-please.outputs.tag_name }}"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::error::No tag resolved"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install npm with staged publishing support
+        run: npm install --global npm@^11
+
+      - name: Verify tag matches package version
+        run: |
+          VERSION="$(node -e "console.log(JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version)")"
+          TAG="${{ steps.tag.outputs.tag }}"
+          TAG="${TAG#roman-asdf-v}" # release-please tag convention
+          TAG="${TAG#v}"            # legacy bare tags
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "::error::Tag ${{ steps.tag.outputs.tag }} does not match package.json version $VERSION"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack
+        run: npm run pack
+
+      - name: Smoke test tarball
+        run: |
+          # Use an absolute path — a bare dist/...tgz is parsed as npm's git-host shorthand
+          TGZ=$(ls "$PWD"/dist/roman-asdf-*.tgz)
+          mkdir -p /tmp/tarball-test
+          npm install --prefix /tmp/tarball-test "$TGZ"
+          cd /tmp/tarball-test
+          node --input-type=module -e "import('roman-asdf').then(async (m) => { const mast = await import('roman-asdf/mast'); if (!m.parseAsdfBuffer || !mast.getMastDownloadUrl) process.exit(1); console.log('tarball ok'); })"
+
+      - name: Stage npm publish
+        # No token: trusted publishing (OIDC) authenticates the workflow.
+        # Staged publishing: each new version must be approved by a
+        # maintainer (2FA) on npmjs.com or via `npm stage approve` before
+        # it goes live — provenance is attached automatically for OIDC
+        # publishes.
+        run: npm stage publish
+
+      - name: Upload release assets
+        # The Release itself is created by release-please; add the artifacts
+        run: gh release upload "${{ steps.tag.outputs.tag }}" dist/roman-asdf-*.tgz
+        env:
+          GH_TOKEN: ${{ github.token }}
