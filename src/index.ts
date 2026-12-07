@@ -33,3 +33,4 @@ export * from './types';
 export * from './header';
 export * from './block';
 export * from './ndarray';
+export * from './remote';
