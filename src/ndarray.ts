@@ -1,0 +1,193 @@
+/**
+ * Resolves YAML ndarray descriptors into JavaScript TypedArrays.
+ *
+ * An ndarray node references a binary block (`source`), a datatype, a
+ * byteorder and a shape. The resolver maps the datatype to a TypedArray,
+ * honors intra-block byte offsets, and byte-swaps the data when the block's
+ * byteorder differs from the host system (per the ASDF spec the byteorder
+ * defaults to big-endian).
+ */
+import { isNdarrayTag, isTagged } from './header';
+import {
+  AsdfError,
+  type AsdfBlock,
+  type AsdfDatatype,
+  type AsdfTypedArray,
+  type ByteOrder,
+  type NdarrayDescriptor,
+  type ResolvedNdarray,
+  type TaggedValue,
+} from './types';
+
+interface TypedArrayCtor {
+  new (length: number): AsdfTypedArray;
+  new (
+    buffer: ArrayBufferLike,
+    byteOffset?: number,
+    length?: number,
+  ): AsdfTypedArray;
+}
+
+interface DatatypeInfo {
+  ctor: TypedArrayCtor;
+  bytes: number;
+}
+
+const DATATYPES: Record<AsdfDatatype, DatatypeInfo> = {
+  float32: { ctor: Float32Array, bytes: 4 },
+  float64: { ctor: Float64Array, bytes: 8 },
+  uint8: { ctor: Uint8Array, bytes: 1 },
+  uint16: { ctor: Uint16Array, bytes: 2 },
+  uint32: { ctor: Uint32Array, bytes: 4 },
+  int16: { ctor: Int16Array, bytes: 2 },
+  int32: { ctor: Int32Array, bytes: 4 },
+};
+
+/** Byteorder of the host system this code runs on. */
+export function detectHostByteorder(): ByteOrder {
+  const probe = new Uint16Array([0x0102]);
+  return new Uint8Array(probe.buffer)[0] === 0x02 ? 'little' : 'big';
+}
+
+export const HOST_BYTEORDER: ByteOrder = detectHostByteorder();
+
+function shapeSize(shape: number[]): number {
+  let size = 1;
+  for (const dim of shape) {
+    if (!Number.isInteger(dim) || dim < 0) {
+      throw new AsdfError(
+        `invalid ndarray shape [${shape.join(', ')}]: dimensions must be non-negative integers`,
+      );
+    }
+    size *= dim;
+  }
+  return size;
+}
+
+/** Copy `size` elements from the DataView (explicit byteorder) into `data`. */
+function copyElements(
+  data: AsdfTypedArray,
+  view: DataView,
+  size: number,
+  datatype: AsdfDatatype,
+  little: boolean,
+): void {
+  for (let i = 0; i < size; i++) {
+    const offset = i * DATATYPES[datatype].bytes;
+    switch (datatype) {
+      case 'float32':
+        (data as Float32Array)[i] = view.getFloat32(offset, little);
+        break;
+      case 'float64':
+        (data as Float64Array)[i] = view.getFloat64(offset, little);
+        break;
+      case 'uint8':
+        (data as Uint8Array)[i] = view.getUint8(offset);
+        break;
+      case 'uint16':
+        (data as Uint16Array)[i] = view.getUint16(offset, little);
+        break;
+      case 'uint32':
+        (data as Uint32Array)[i] = view.getUint32(offset, little);
+        break;
+      case 'int16':
+        (data as Int16Array)[i] = view.getInt16(offset, little);
+        break;
+      case 'int32':
+        (data as Int32Array)[i] = view.getInt32(offset, little);
+        break;
+    }
+  }
+}
+
+/**
+ * Hydrate one ndarray node into a TypedArray.
+ *
+ * Accepts the parsed node either as a plain descriptor or as the
+ * `{ $tag, value }` wrapper produced by the header parser.
+ *
+ * @param descriptor ndarray node: { source, datatype, byteorder, shape, offset }
+ * @param blocks    blocks parsed from the same file, in file order
+ * @returns { data, shape, datatype } — `data` is a zero-copy view into the
+ *   block payload when alignment and byteorder allow it.
+ * @throws {AsdfError} on unknown datatypes, bad shapes, out-of-range
+ *   sources/offsets or a non-ndarray tagged node.
+ */
+export function resolveNdarray(
+  descriptor: NdarrayDescriptor | TaggedValue,
+  blocks: AsdfBlock[],
+  hostByteorder: ByteOrder = HOST_BYTEORDER,
+): ResolvedNdarray {
+  if (isTagged(descriptor)) {
+    if (!isNdarrayTag(descriptor.$tag)) {
+      throw new AsdfError(
+        `not an ndarray node: tag "${descriptor.$tag}" is not a core ndarray tag`,
+      );
+    }
+    descriptor = descriptor.value as NdarrayDescriptor;
+  }
+  if (typeof descriptor !== 'object' || descriptor === null) {
+    throw new AsdfError('ndarray descriptor must be an object');
+  }
+
+  const { datatype, shape } = descriptor;
+  const info = DATATYPES[datatype];
+  if (info === undefined) {
+    throw new AsdfError(
+      `unsupported ndarray datatype "${datatype}" (supported: ${Object.keys(DATATYPES).join(', ')})`,
+    );
+  }
+
+  const sourceIndex =
+    descriptor.source === undefined ? 0 : Number(descriptor.source);
+  if (!Number.isInteger(sourceIndex) || sourceIndex < 0) {
+    throw new AsdfError(`invalid ndarray source "${descriptor.source}"`);
+  }
+  const block = blocks[sourceIndex];
+  if (block === undefined) {
+    throw new AsdfError(
+      `ndarray source ${sourceIndex} is out of range (file has ${blocks.length} block(s))`,
+    );
+  }
+
+  const offset = descriptor.offset ?? 0;
+  if (!Number.isInteger(offset) || offset < 0) {
+    throw new AsdfError(`invalid ndarray offset "${descriptor.offset}"`);
+  }
+
+  const size = shapeSize(shape);
+  const byteLength = size * info.bytes;
+  if (offset + byteLength > block.data.length) {
+    throw new AsdfError(
+      `ndarray extends past block ${sourceIndex} payload: needs ${offset + byteLength} bytes at offset ${offset}, block has ${block.data.length}`,
+    );
+  }
+
+  const byteorder: ByteOrder = descriptor.byteorder ?? 'big';
+  if (byteorder !== 'little' && byteorder !== 'big') {
+    throw new AsdfError(
+      `invalid ndarray byteorder "${byteorder}" (expected "little" or "big")`,
+    );
+  }
+
+  const Ctor = info.ctor;
+  const absoluteOffset = block.data.byteOffset + offset;
+  const aligned = absoluteOffset % info.bytes === 0;
+  const needsSwap = info.bytes > 1 && byteorder !== hostByteorder;
+
+  let data: AsdfTypedArray;
+  if (aligned && !needsSwap) {
+    // Zero-copy view into the block payload.
+    data = new Ctor(block.data.buffer, absoluteOffset, size);
+  } else {
+    data = new Ctor(size);
+    const view = new DataView(
+      block.data.buffer,
+      block.data.byteOffset + offset,
+      byteLength,
+    );
+    copyElements(data, view, size, datatype, byteorder === 'little');
+  }
+
+  return { data, shape: [...shape], datatype };
+}
