@@ -24,6 +24,11 @@ function mockMastResponse(
   return fetchMock;
 }
 
+/** Decode the form-encoded `request` parameter back into the JSON payload. */
+function parseRequestBody(body: string): Record<string, unknown> {
+  return JSON.parse(decodeURIComponent(body.replace(/^request=/, '')));
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -46,9 +51,12 @@ describe('searchRomanObservations', () => {
     ];
     expect(url).toBe(MAST_API_URL);
     expect(init.method).toBe('POST');
-    expect(init.headers['Content-Type']).toBe('application/json');
+    // MAST requires the JSON payload form-encoded as `request=<urlencoded>`.
+    expect(init.headers['Content-Type']).toBe(
+      'application/x-www-form-urlencoded',
+    );
 
-    const body = JSON.parse(init.body) as {
+    const body = parseRequestBody(init.body) as {
       service: string;
       format: string;
       params: {
@@ -79,11 +87,17 @@ describe('searchRomanObservations', () => {
     });
 
     const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
-    const body = JSON.parse(init.body) as {
+    const body = parseRequestBody(init.body) as {
       params: { filters: unknown[]; pagesize: number };
     };
     expect(body.params.filters).toHaveLength(2);
     expect(body.params.pagesize).toBe(25);
+  });
+
+  it('normalizes lowercase obsid rows to obsID', async () => {
+    mockMastResponse([{ obsid: 'r00001', target_name: 'SGR A*' }]);
+    const observations = await searchRomanObservations();
+    expect(observations[0]?.obsID).toBe('r00001');
   });
 
   it('returns an empty list when MAST has no data rows', async () => {
@@ -166,7 +180,7 @@ describe('getObservationProducts', () => {
     const products = await getObservationProducts(OBSID);
 
     const [, init] = fetchMock.mock.calls[0] as [string, { body: string }];
-    const body = JSON.parse(init.body) as {
+    const body = parseRequestBody(init.body) as {
       service: string;
       params: { obsid: string };
     };

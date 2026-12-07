@@ -60,16 +60,19 @@ async function invokeMast(
   service: string,
   params: Record<string, unknown>,
 ): Promise<MastInvokeResponse> {
+  // MAST's /api/v0/invoke expects a form-encoded `request` parameter
+  // carrying the JSON payload; posting raw JSON returns HTTP 500
+  // ("missing value for parameter: 'request'").
   let response: Response;
   try {
     response = await fetch(MAST_API_URL, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
         Accept: 'application/json',
         'User-Agent': 'roman-asdf',
       },
-      body: JSON.stringify({ service, params, format: 'json' }),
+      body: `request=${encodeURIComponent(JSON.stringify({ service, params, format: 'json' }))}`,
     });
   } catch (cause) {
     throw new AsdfError(
@@ -113,7 +116,14 @@ export async function searchRomanObservations(
     pagesize: options.limit ?? 100,
     page: 1,
   });
-  return (body.data ?? []) as MastObservation[];
+  // MAST columns are case-inconsistent across services (obsid vs obsID);
+  // expose both spellings so callers can rely on `obsID`.
+  return (body.data ?? []).map((row) => {
+    if (row.obsID === undefined && typeof row.obsid === 'string') {
+      return { ...row, obsID: row.obsid };
+    }
+    return row;
+  }) as MastObservation[];
 }
 
 /**
@@ -130,7 +140,7 @@ export async function getObservationProducts(
     page: 1,
   });
   return (body.data ?? []).map((row) => ({
-    obsID: String(row.obsID ?? ''),
+    obsID: String(row.obsID ?? row.obsid ?? ''),
     productFilename: String(row.productFilename ?? ''),
     productSubGroupDescription: String(row.productSubGroupDescription ?? ''),
     dataURI: String(row.dataURI ?? ''),
