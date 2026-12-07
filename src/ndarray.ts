@@ -39,6 +39,7 @@ const DATATYPES: Record<AsdfDatatype, DatatypeInfo> = {
   uint8: { ctor: Uint8Array, bytes: 1 },
   uint16: { ctor: Uint16Array, bytes: 2 },
   uint32: { ctor: Uint32Array, bytes: 4 },
+  int8: { ctor: Int8Array, bytes: 1 },
   int16: { ctor: Int16Array, bytes: 2 },
   int32: { ctor: Int32Array, bytes: 4 },
 };
@@ -89,6 +90,9 @@ function copyElements(
         break;
       case 'uint32':
         (data as Uint32Array)[i] = view.getUint32(offset, little);
+        break;
+      case 'int8':
+        (data as Int8Array)[i] = view.getInt8(offset);
         break;
       case 'int16':
         (data as Int16Array)[i] = view.getInt16(offset, little);

@@ -18,6 +18,7 @@ const DATATYPE_BYTES: Record<AsdfDatatype, number> = {
   uint8: 1,
   uint16: 2,
   uint32: 4,
+  int8: 1,
   int16: 2,
   int32: 4,
 };
@@ -49,6 +50,9 @@ export function encodeValues(
         break;
       case 'uint32':
         view.setUint32(offset, value, little);
+        break;
+      case 'int8':
+        view.setInt8(offset, value);
         break;
       case 'int16':
         view.setInt16(offset, value, little);
