@@ -31,18 +31,38 @@ interface TypedArrayCtor {
 interface DatatypeInfo {
   ctor: TypedArrayCtor;
   bytes: number;
+  /** False when the on-disk layout cannot back a zero-copy view (float16). */
+  direct: boolean;
 }
 
 const DATATYPES: Record<AsdfDatatype, DatatypeInfo> = {
-  float32: { ctor: Float32Array, bytes: 4 },
-  float64: { ctor: Float64Array, bytes: 8 },
-  uint8: { ctor: Uint8Array, bytes: 1 },
-  uint16: { ctor: Uint16Array, bytes: 2 },
-  uint32: { ctor: Uint32Array, bytes: 4 },
-  int8: { ctor: Int8Array, bytes: 1 },
-  int16: { ctor: Int16Array, bytes: 2 },
-  int32: { ctor: Int32Array, bytes: 4 },
+  float32: { ctor: Float32Array, bytes: 4, direct: true },
+  float64: { ctor: Float64Array, bytes: 8, direct: true },
+  uint8: { ctor: Uint8Array, bytes: 1, direct: true },
+  uint16: { ctor: Uint16Array, bytes: 2, direct: true },
+  uint32: { ctor: Uint32Array, bytes: 4, direct: true },
+  int8: { ctor: Int8Array, bytes: 1, direct: true },
+  int16: { ctor: Int16Array, bytes: 2, direct: true },
+  int32: { ctor: Int32Array, bytes: 4, direct: true },
+  // No native Float16Array on Node 20: halfs decode into Float32Array,
+  // so a zero-copy view is never possible.
+  float16: { ctor: Float32Array, bytes: 2, direct: false },
 };
+
+/** IEEE 754 half-precision decode (Node 20 has no Float16Array). */
+function float16ToFloat32(half: number): number {
+  const sign = half & 0x8000 ? -1 : 1;
+  const exponent = (half >> 10) & 0x1f;
+  const fraction = half & 0x03ff;
+  if (exponent === 0) {
+    // zero or subnormal
+    return fraction === 0 ? sign * 0 : sign * 2 ** -24 * fraction;
+  }
+  if (exponent === 0x1f) {
+    return fraction === 0 ? sign * Number.POSITIVE_INFINITY : Number.NaN;
+  }
+  return sign * 2 ** (exponent - 15) * (1 + fraction / 0x400);
+}
 
 /** Byteorder of the host system this code runs on. */
 export function detectHostByteorder(): ByteOrder {
@@ -99,6 +119,11 @@ function copyElements(
         break;
       case 'int32':
         (data as Int32Array)[i] = view.getInt32(offset, little);
+        break;
+      case 'float16':
+        (data as Float32Array)[i] = float16ToFloat32(
+          view.getUint16(offset, little),
+        );
         break;
     }
   }
@@ -176,8 +201,9 @@ export function resolveNdarray(
 
   const Ctor = info.ctor;
   const absoluteOffset = block.data.byteOffset + offset;
-  const aligned = absoluteOffset % info.bytes === 0;
-  const needsSwap = info.bytes > 1 && byteorder !== hostByteorder;
+  const aligned = info.direct && absoluteOffset % info.bytes === 0;
+  const needsSwap =
+    info.direct && info.bytes > 1 && byteorder !== hostByteorder;
 
   let data: AsdfTypedArray;
   if (aligned && !needsSwap) {

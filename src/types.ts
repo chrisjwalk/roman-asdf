@@ -22,7 +22,8 @@ export type AsdfDatatype =
   | 'uint32'
   | 'int8'
   | 'int16'
-  | 'int32';
+  | 'int32'
+  | 'float16';
 
 /**
  * A YAML node carrying a custom ASDF tag, as produced by the header parser.

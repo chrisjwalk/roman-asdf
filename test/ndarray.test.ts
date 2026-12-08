@@ -77,6 +77,31 @@ describe('resolveNdarray', () => {
     expect(Array.from(resolved.data)).toEqual([0, 1, 2, 254, 255]);
   });
 
+  it('decodes float16 into Float32Array (no zero-copy path)', () => {
+    const resolved = resolveFirstArray([
+      {
+        values: [0, 1, 1.5, -2, 65504, 0.5, 2.5],
+        datatype: 'float16',
+        shape: [7],
+        byteorder: 'little',
+      },
+    ]);
+    expect(resolved.data).toBeInstanceOf(Float32Array);
+    expect(Array.from(resolved.data)).toEqual([0, 1, 1.5, -2, 65504, 0.5, 2.5]);
+  });
+
+  it('byte-swaps big-endian float16 data', () => {
+    const resolved = resolveFirstArray([
+      {
+        values: [1.5, -2],
+        datatype: 'float16',
+        shape: [2],
+        byteorder: 'big',
+      },
+    ]);
+    expect(Array.from(resolved.data)).toEqual([1.5, -2]);
+  });
+
   it('supports every datatype in the spec', () => {
     const datatypes: Array<{ datatype: AsdfDatatype; values: number[] }> = [
       { datatype: 'float32', values: [1.25, -2.5] },
@@ -156,8 +181,11 @@ describe('resolveNdarray', () => {
     );
 
     expect(() =>
-      resolveNdarray({ datatype: 'float16', shape: [1] } as never, file.blocks),
-    ).toThrow(/unsupported ndarray datatype "float16"/);
+      resolveNdarray(
+        { datatype: 'float128', shape: [1] } as never,
+        file.blocks,
+      ),
+    ).toThrow(/unsupported ndarray datatype "float128"/);
 
     expect(() =>
       resolveNdarray(
