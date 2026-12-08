@@ -5,7 +5,7 @@ export default tseslint.config(
   { ignores: ['**/dist', '**/coverage', '**/node_modules'] },
   ...tseslint.configs.recommended,
   {
-    files: ['**/*.ts'],
+    files: ['**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'warn',

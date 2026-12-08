@@ -256,6 +256,39 @@ describe('render', () => {
   });
 });
 
+describe('samples', () => {
+  it('lists the known datasets with a hint', async () => {
+    const { code, io } = await run(['samples']);
+    expect(code).toBe(0);
+    const text = io.out.join('\n');
+    expect(text).toContain('r0003201001001001004_0001_wfi01_f106_cal.asdf');
+    expect(text).toContain('roman-asdf samples <n>');
+  });
+
+  it('peeks a chosen dataset over its public URL', async () => {
+    const fetchMock = vi.fn(async (_url: string) => {
+      const file = buildAsdfFile([
+        { values: [1], datatype: 'uint8', shape: [1] },
+      ]);
+      return new Response(file, { status: 206 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { code, io } = await run(['samples', '1']);
+    expect(code).toBe(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = fetchMock.mock.calls[0]?.[0];
+    expect(url).toContain('wfi01_f106_cal.asdf');
+    expect(io.out.join('\n')).toContain('ASDF 1.0.0');
+  });
+
+  it('rejects out-of-range picks', async () => {
+    const { code, io } = await run(['samples', '9999']);
+    expect(code).toBe(1);
+    expect(io.err.join('\n')).toContain('invalid sample #9999');
+  });
+});
+
 describe('mast', () => {
   function mockMast(data: unknown): ReturnType<typeof vi.fn> {
     const fetchMock = vi.fn(

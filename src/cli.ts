@@ -18,6 +18,7 @@ import {
 import { resolveNdarray } from './ndarray';
 import { peekAsdfUrl } from './remote';
 import { renderNdarray, type ColormapName } from './render';
+import { sampleDatasets } from './samples';
 import { AsdfError, type AsdfBlock } from './types';
 
 /** Baked in at build time via tsup's define (zwift convention). */
@@ -48,6 +49,8 @@ usage:
   roman-asdf mast search [target]       search Roman observations
   roman-asdf mast products <obsid>      list observation data products
   roman-asdf mast download <dataURI>    print the direct download URL
+  roman-asdf samples [n]                list known public Roman datasets,
+                                        or peek dataset n (1-based)
 
 options:
   --json            machine-readable output
@@ -395,6 +398,39 @@ async function mastCommand(
   }
 }
 
+async function samplesCommand(args: string[], io: CliIo): Promise<number> {
+  const datasets = sampleDatasets();
+  const [pick] = args;
+  if (pick === undefined) {
+    io.out(
+      fmtTable([
+        ['#', 'product', 'kind'],
+        ...datasets.map((dataset, index) => [
+          String(index + 1),
+          dataset.name,
+          dataset.description,
+        ]),
+      ]),
+    );
+    io.out('');
+    io.out(
+      `roman-asdf samples <n> peeks a dataset over its public URL (no download)`,
+    );
+    return 0;
+  }
+  const index = Number(pick) - 1;
+  if (!Number.isInteger(index) || index < 0 || index >= datasets.length) {
+    throw new AsdfError(
+      `invalid sample #${pick} (expected 1-${datasets.length})`,
+    );
+  }
+  return inspectCommand(
+    [datasets[index]!.url],
+    { json: false, noTree: false },
+    io,
+  );
+}
+
 async function tuiCommand(args: string[]): Promise<number> {
   // Lazily imported so scripted commands never load React/ink.
   const { runTui } = await import('./tui');
@@ -478,6 +514,8 @@ async function dispatch(args: string[], io: CliIo): Promise<number> {
       );
     case 'mast':
       return mastCommand(rest, { json: values.json === true, limit }, io);
+    case 'samples':
+      return samplesCommand(rest, io);
     default:
       // Bare target: treat as inspect.
       return inspectCommand(

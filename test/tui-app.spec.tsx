@@ -43,10 +43,62 @@ afterEach(async () => {
 });
 
 describe('TuiApp', () => {
-  it('shows the load prompt initially', () => {
+  it('shows the sample menu initially', () => {
     const { lastFrame } = render(<TuiApp />);
-    expect(lastFrame()).toContain('local path');
     expect(lastFrame()).toContain('roman-asdf');
+    expect(lastFrame()).toContain('wfi01_f106_cal.asdf');
+    expect(lastFrame()).toContain('Try a real Roman dataset');
+  });
+
+  it('loads a sample dataset with Enter via its public URL', async () => {
+    const fetchMock = vi.fn(async (_url: string) => {
+      const file = buildAsdfFile([
+        { values: [1, 2], datatype: 'uint8', shape: [2] },
+      ]);
+      return new Response(file, { status: 206 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { lastFrame, stdin } = render(<TuiApp />);
+    stdin.write('\r'); // pick the first sample
+    await waitFor(() => lastFrame()?.includes('remote peek') ?? false);
+    expect(lastFrame()).toContain('ASDF 1.0.0');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toContain('wfi01_f106_cal.asdf');
+  });
+
+  it('moves the selection with arrows and loads the chosen sample', async () => {
+    const fetchMock = vi.fn(async (_url: string) => {
+      const file = buildAsdfFile([
+        { values: [1], datatype: 'uint8', shape: [1] },
+      ]);
+      return new Response(file, { status: 206 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { lastFrame, stdin } = render(<TuiApp />);
+    expect(lastFrame()).toContain(
+      '❯ r0003201001001001004_0001_wfi01_f106_cal.asdf',
+    );
+    stdin.write('\x1b[B'); // ↓
+    await waitFor(
+      () =>
+        lastFrame()?.includes(
+          '❯ r0003201001001001004_0001_wfi01_f106_uncal.asdf',
+        ) ?? false,
+    );
+    stdin.write('\r');
+    await waitFor(() => lastFrame()?.includes('remote peek') ?? false);
+    const url = fetchMock.mock.calls[0]?.[0] as string;
+    expect(url).toContain('wfi01_f106_uncal.asdf');
+  });
+
+  it('switches to manual entry when typing', async () => {
+    const { lastFrame, stdin } = render(<TuiApp />);
+    stdin.write('t');
+    await waitFor(() => lastFrame()?.includes('local path') ?? false);
+    expect(lastFrame()).toContain('❯ t');
   });
 
   it('loads a local file and shows its overview', async () => {

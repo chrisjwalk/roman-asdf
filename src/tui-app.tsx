@@ -18,6 +18,7 @@ import {
 } from './mast';
 import { findNdarrayNodes, resolveNdarray } from './ndarray';
 import { peekAsdfUrl } from './remote';
+import { sampleDatasets } from './samples';
 import type { AsdfBlock } from './types';
 
 type Tab = 'overview' | 'tree' | 'arrays' | 'mast';
@@ -59,9 +60,15 @@ function fmtTable(rows: string[][]): string {
     .join('\n');
 }
 
+/** Number of sample datasets shown on the onboarding screen. */
+const SAMPLE_MENU_SIZE = 8;
+
 export function TuiApp({ initialTarget = '' }: { initialTarget?: string }) {
   const { exit } = useApp();
   const [input, setInput] = useState(initialTarget);
+  const [manual, setManual] = useState(initialTarget !== '');
+  const [sampleIndex, setSampleIndex] = useState(0);
+  const samples = useMemo(() => sampleDatasets(), []);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -174,7 +181,20 @@ export function TuiApp({ initialTarget = '' }: { initialTarget?: string }) {
   useInput((char, key) => {
     if (!loaded) {
       if (key.escape) exit();
-      else if (key.return) void load(input.trim());
+      if (!manual) {
+        if (key.upArrow) setSampleIndex((current) => Math.max(0, current - 1));
+        else if (key.downArrow)
+          setSampleIndex((current) =>
+            Math.min(SAMPLE_MENU_SIZE - 1, current + 1),
+          );
+        else if (key.return) void load(samples[sampleIndex]?.url ?? '');
+        else if (char.length === 1 && !key.ctrl && !key.meta) {
+          setManual(true);
+          setInput(char);
+        }
+        return;
+      }
+      if (key.return) void load(input.trim());
       else if (key.backspace || key.delete)
         setInput((previous) => previous.slice(0, -1));
       else if (char.length === 1 && !key.ctrl && !key.meta)
@@ -232,18 +252,42 @@ export function TuiApp({ initialTarget = '' }: { initialTarget?: string }) {
   });
 
   if (!loaded) {
+    if (manual) {
+      return (
+        <Box flexDirection="column">
+          <Text bold color="cyan">
+            roman-asdf
+          </Text>
+          <Text>Enter a local path or an https:// URL to inspect:</Text>
+          <Text>
+            ❯ {input}
+            {loading ? ' …' : ''}
+          </Text>
+          {loadError !== null && <Text color="red">{loadError}</Text>}
+          <Text dimColor>Enter to load · Esc to quit</Text>
+        </Box>
+      );
+    }
     return (
       <Box flexDirection="column">
         <Text bold color="cyan">
           roman-asdf
         </Text>
-        <Text>Enter a local path or an https:// URL to inspect:</Text>
         <Text>
-          ❯ {input}
-          {loading ? ' …' : ''}
+          Try a real Roman dataset — ↑/↓ to choose, Enter to load. Or just start
+          typing a path or URL:
         </Text>
+        {loading && <Text dimColor>loading…</Text>}
+        {samples.slice(0, SAMPLE_MENU_SIZE).map((sample, index) => (
+          <Text key={sample.id}>
+            {index === sampleIndex ? '❯ ' : '  '}
+            {sample.name}
+            {'  '}
+            <Text dimColor>{sample.description}</Text>
+          </Text>
+        ))}
         {loadError !== null && <Text color="red">{loadError}</Text>}
-        <Text dimColor>Enter to load · Esc to quit</Text>
+        <Text dimColor>type for manual entry · Esc to quit</Text>
       </Box>
     );
   }

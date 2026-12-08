@@ -212,7 +212,9 @@
     <section id="cli">
       <h2>CLI &amp; interactive explorer</h2>
       <p class="muted">The package ships a CLI. Run <code>roman-asdf</code> with no arguments for the interactive terminal explorer (TUI), or script it:</p>
-      <pre><code>roman-asdf file.asdf                     <span class="c"># interactive explorer (TUI)</span>
+      <pre><code>roman-asdf                               <span class="c"># interactive explorer (TUI)</span>
+roman-asdf samples                       <span class="c"># list known public Roman datasets</span>
+roman-asdf samples 3                     <span class="c"># peek dataset 3 (no download)</span>
 roman-asdf inspect file.asdf             <span class="c"># header, tree, block summary</span>
 roman-asdf ndarray file.asdf data        <span class="c"># shape, dtype, stats, preview</span>
 roman-asdf render file.asdf data -o data.png     <span class="c"># PNG preview</span>
@@ -221,7 +223,7 @@ roman-asdf inspect https://…/ramp.asdf   <span class="c"># remote metadata via
 roman-asdf mast search <span class="s">"SGR A*"</span>          <span class="c"># search Roman observations</span>
 roman-asdf mast products &lt;obsid&gt;         <span class="c"># list data products</span>
 roman-asdf mast download &lt;dataURI&gt;       <span class="c"># direct download URL</span></code></pre>
-      <p class="muted"><code>render</code> writes an 8-bit PNG (viridis or gray) stretched between the 1–99 percentiles (<code>--min</code>/<code>--max</code> to override); <code>--frame</code> picks the group of a &gt;2D ramp, defaulting to the last, most-exposed one. Add <code>--json</code> for machine-readable output.</p>
+      <p class="muted">The TUI opens with a menu of real Roman datasets (the SOC simulated tutorial products on the STScI public S3 bucket) — arrow to one and hit Enter, or just start typing a path or URL. <code>samples</code> gives the same catalogue on the command line; <code>samples &lt;n&gt;</code> peeks one over its public URL. <code>render</code> writes an 8-bit PNG (viridis or gray) stretched between the 1–99 percentiles (<code>--min</code>/<code>--max</code> to override, <code>--stretch asinh</code> for astronomy-style bright-end compression); <code>--frame</code> picks the group of a &gt;2D ramp, defaulting to the last, most-exposed one. Add <code>--json</code> for machine-readable output.</p>
     </section>
 
     <section id="api">
