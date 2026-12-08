@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { parseBlockAt } from '../src/block';
 import { unwrapTag } from '../src/header';
 import { parseAsdfBuffer } from '../src/index';
-import { HOST_BYTEORDER, resolveNdarray } from '../src/ndarray';
+import {
+  HOST_BYTEORDER,
+  findNdarrayNodes,
+  resolveNdarray,
+} from '../src/ndarray';
 import { AsdfError } from '../src/types';
 import type { AsdfDatatype, ByteOrder } from '../src/types';
 import { buildAsdfFile, buildBlock, encodeValues } from './fixtures';
@@ -230,5 +234,44 @@ describe('resolveNdarray', () => {
         ? 'little'
         : 'big';
     expect(HOST_BYTEORDER).toBe(expected);
+  });
+});
+
+describe('findNdarrayNodes', () => {
+  const ndarray = {
+    $tag: '!core/ndarray-1.0.0',
+    value: { source: 0, datatype: 'uint8', shape: [1] },
+  };
+
+  it('finds ndarrays at the root and under plain objects', () => {
+    const locations = findNdarrayNodes({ data: ndarray, meta: { x: 1 } });
+    expect(locations.map((location) => location.path)).toEqual(['data']);
+  });
+
+  it('recurses through tagged non-ndarray nodes (tables, wcs)', () => {
+    const tree = {
+      table: {
+        $tag: '!core/table-1.0.0',
+        value: { columns: { flux: ndarray } },
+      },
+    };
+    const locations = findNdarrayNodes(tree);
+    expect(locations.map((location) => location.path)).toEqual([
+      'table.columns.flux',
+    ]);
+  });
+
+  it('finds ndarrays inside sequences', () => {
+    const locations = findNdarrayNodes({ list: [ndarray, 42] });
+    expect(locations.map((location) => location.path)).toEqual(['list[0]']);
+  });
+
+  it('handles a tree that is itself an ndarray node', () => {
+    const locations = findNdarrayNodes(ndarray);
+    expect(locations.map((location) => location.path)).toEqual(['(root)']);
+  });
+
+  it('returns an empty list for trees without ndarrays', () => {
+    expect(findNdarrayNodes({ a: 1, b: [true, null] })).toEqual([]);
   });
 });

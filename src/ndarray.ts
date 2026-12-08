@@ -85,6 +85,40 @@ function shapeSize(shape: number[]): number {
   return size;
 }
 
+/** A tagged ndarray node found in a parsed tree, with its dot-path. */
+export interface NdarrayLocation {
+  path: string;
+  descriptor: TaggedValue;
+}
+
+/**
+ * Find every ndarray node in a parsed ASDF tree (recursing through tagged
+ * non-ndarray nodes such as tables), returning dot-paths like "data" or
+ * "meta.wcs".
+ */
+export function findNdarrayNodes(
+  tree: unknown,
+  prefix = '',
+  out: NdarrayLocation[] = [],
+): NdarrayLocation[] {
+  if (isTagged(tree)) {
+    if (isNdarrayTag(tree.$tag)) {
+      out.push({ path: prefix || '(root)', descriptor: tree });
+    } else {
+      findNdarrayNodes(tree.value, prefix, out);
+    }
+  } else if (Array.isArray(tree)) {
+    tree.forEach((item, index) =>
+      findNdarrayNodes(item, `${prefix}[${index}]`, out),
+    );
+  } else if (typeof tree === 'object' && tree !== null) {
+    for (const [key, value] of Object.entries(tree)) {
+      findNdarrayNodes(value, prefix === '' ? key : `${prefix}.${key}`, out);
+    }
+  }
+  return out;
+}
+
 /** Copy `size` elements from the DataView (explicit byteorder) into `data`. */
 function copyElements(
   data: AsdfTypedArray,
