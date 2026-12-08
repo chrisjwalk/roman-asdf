@@ -21,7 +21,21 @@ const DATATYPE_BYTES: Record<AsdfDatatype, number> = {
   int8: 1,
   int16: 2,
   int32: 4,
+  float16: 2,
 };
+
+/** IEEE 754 float32 → half-precision bits, for float16 fixtures. */
+function float32ToHalf(value: number): number {
+  const buffer = new ArrayBuffer(4);
+  new DataView(buffer).setFloat32(0, value);
+  const bits = new DataView(buffer).getUint32(0);
+  const sign = (bits >> 16) & 0x8000;
+  const exponent = ((bits >> 23) & 0xff) - 127 + 15;
+  const fraction = bits & 0x7fffff;
+  if (exponent <= 0) return sign; // zero/subnormal → zero (fixtures stay simple)
+  if (exponent >= 0x1f) return sign | 0x7c00; // inf/nan → inf
+  return sign | (exponent << 10) | (fraction >> 13);
+}
 
 /** Encode numeric values as binary payload bytes in the given byteorder. */
 export function encodeValues(
@@ -59,6 +73,9 @@ export function encodeValues(
         break;
       case 'int32':
         view.setInt32(offset, value, little);
+        break;
+      case 'float16':
+        view.setUint16(offset, float32ToHalf(value), little);
         break;
     }
   });
