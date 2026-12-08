@@ -52,6 +52,9 @@ jobs:
       - name: Pack
         run: npm run pack
 
+      - name: Verify CLI executable
+        run: node dist/cli.js --version
+
       - name: Smoke test tarball
         run: |
           # Use an absolute path — a bare dist/...tgz is parsed as npm's git-host shorthand
@@ -60,6 +63,7 @@ jobs:
           npm install --prefix /tmp/tarball-test "$TGZ"
           cd /tmp/tarball-test
           node --input-type=module -e "import('roman-asdf').then(async (m) => { const mast = await import('roman-asdf/mast'); if (!m.parseAsdfBuffer || !mast.getMastDownloadUrl) process.exit(1); console.log('tarball ok'); })"
+          ./node_modules/.bin/roman-asdf --version
 
       - name: Upload coverage report
         if: always()

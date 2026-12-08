@@ -9,7 +9,14 @@
  * rejects out of the box. We therefore build a custom schema that accepts
  * any tag and preserves it by wrapping the node as `{ $tag, value }`.
  */
-import { DEFAULT_SCHEMA, Schema, Type, loadAll } from 'js-yaml';
+import {
+  DEFAULT_SCHEMA,
+  Schema,
+  Type,
+  dump,
+  loadAll,
+  type DumpOptions,
+} from 'js-yaml';
 
 import { AsdfError, type TaggedValue } from './types';
 
@@ -93,6 +100,36 @@ export function unwrapTag(value: unknown): unknown {
 /** True for tags of core ndarray nodes, e.g. "!core/ndarray-1.0.0". */
 export function isNdarrayTag(tag: string): boolean {
   return /(^|\/)core\/ndarray-\d+\.\d+\.\d+$/.test(tag.replace(/^!/, ''));
+}
+
+function collectTags(value: unknown, tags: Set<string>): void {
+  if (isTagged(value)) {
+    tags.add(value.$tag);
+    collectTags(value.value, tags);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectTags(item, tags);
+  } else if (typeof value === 'object' && value !== null) {
+    for (const item of Object.values(value)) collectTags(item, tags);
+  }
+}
+
+/**
+ * Serialize a parsed ASDF tree back to YAML, rendering tag-wrapped nodes
+ * (`{ $tag, value }`) as real YAML tags: `!core/ndarray-1.0.0`, resolved
+ * `tag:stsci.edu:...` URIs and verbatim `!<asdf://...>` URIs alike.
+ */
+export function dumpAsdfTree(tree: unknown, options: DumpOptions = {}): string {
+  const tags = new Set<string>();
+  collectTags(tree, tags);
+  const types = [...tags].map(
+    (tag) =>
+      new Type(tag, {
+        kind: 'mapping',
+        predicate: (data: unknown) => isTagged(data) && data.$tag === tag,
+        represent: (data: unknown) => (data as TaggedValue).value,
+      }),
+  );
+  return dump(tree, { schema: DEFAULT_SCHEMA.extend(types), ...options });
 }
 
 function resolveTag(rawTag: string, handles: Map<string, string>): string {

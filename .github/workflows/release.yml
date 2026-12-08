@@ -113,6 +113,7 @@ jobs:
           npm install --prefix /tmp/tarball-test "$TGZ"
           cd /tmp/tarball-test
           node --input-type=module -e "import('roman-asdf').then(async (m) => { const mast = await import('roman-asdf/mast'); if (!m.parseAsdfBuffer || !mast.getMastDownloadUrl) process.exit(1); console.log('tarball ok'); })"
+          ./node_modules/.bin/roman-asdf --version
 
       - name: Stage npm publish
         # No token: trusted publishing (OIDC) authenticates the workflow.

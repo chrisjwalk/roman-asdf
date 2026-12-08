@@ -91,6 +91,43 @@ for (const product of products) {
 }
 ```
 
+## CLI
+
+The package ships a CLI — run `roman-asdf` with no arguments for the
+interactive terminal explorer (TUI), or use the scriptable subcommands:
+
+```bash
+roman-asdf                              # interactive explorer (TUI)
+roman-asdf samples                      # list known public Roman datasets
+roman-asdf samples 3                    # peek dataset 3 over its public URL
+roman-asdf inspect file.asdf            # header, tree, block summary
+roman-asdf view file.asdf data          # draw an array in the terminal
+roman-asdf ndarray file.asdf data       # shape, dtype, stats, preview
+roman-asdf render file.asdf data -o data.png   # PNG preview ("pretty pictures")
+roman-asdf render file.asdf ramp --frame 7 --colormap gray --min 0 --max 1000
+roman-asdf inspect https://…/ramp.asdf  # remote metadata via Range requests
+roman-asdf mast search "SGR A*"         # search Roman observations
+roman-asdf mast products <obsid>        # list data products
+roman-asdf mast download <dataURI>      # print a direct download URL
+```
+
+The TUI opens with a menu of real Roman datasets (the SOC simulated
+tutorial products on the STScI public S3 bucket) — arrow to one, hit
+Enter, and you're inspecting a real file; or just start typing a path or
+URL. Open an array in the arrays tab and it draws the picture right in
+the terminal (Unicode half blocks + truecolor) — you can literally look
+at the star field. `samples` gives the same catalogue on the command
+line, `samples <n>` peeks a dataset without downloading it, and
+`view` draws any array as terminal art without entering the TUI.
+
+`render` writes an 8-bit PNG with a viridis or gray colormap, stretched
+between the 1–99 percentiles by default (`--min`/`--max` override, or
+`--stretch asinh` for astronomy-style bright-end compression). For
+
+> 2D arrays like ramps, `--frame` picks the group (default: the last,
+> most-exposed one). Add `--json` to most commands for machine-readable
+> output.
+
 ## Development
 
 ```bash
