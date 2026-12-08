@@ -51,9 +51,11 @@ usage:
 
 options:
   --json            machine-readable output
+  --no-tree         inspect: skip the YAML tree dump (large files)
   --full            ndarray: print every value (not just a preview)
   --out <file.png>  render: output path (default: <path>.png)
   --colormap <name> render: "viridis" (default) or "gray"
+  --stretch <name>  render: "linear" (default) or "asinh" intensity scaling
   --min <n> --max <n>  render: stretch bounds (default: 1–99 percentiles)
   --frame <n>       render: frame of a >2D array, 0-based (default: last)
   --limit <n>       mast: page size (default 20 search / 100 products)
@@ -130,18 +132,18 @@ function blocksSummary(loaded: LoadedTarget): string {
 
 async function inspectCommand(
   args: string[],
-  json: boolean,
+  options: { json: boolean; noTree: boolean },
   io: CliIo,
 ): Promise<number> {
   const [target] = args;
   if (target === undefined) return help(io);
   const loaded = await loadTarget(target);
-  if (json) {
+  if (options.json) {
     io.out(
       JSON.stringify({
         kind: loaded.kind,
         version: loaded.version,
-        tree: loaded.tree,
+        tree: options.noTree ? undefined : loaded.tree,
         bytesFetched: loaded.bytesFetched,
         blocks: loaded.blocks.map((block) => ({
           index: block.index,
@@ -159,9 +161,11 @@ async function inspectCommand(
     io.out(
       `ASDF ${loaded.version ?? '?'}  (${loaded.bytesFetched} bytes ${loaded.kind === 'remote' ? 'peeked' : 'read'})`,
     );
-    io.out('');
-    io.out('tree:');
-    io.out(dumpAsdfTree(loaded.tree));
+    if (!options.noTree) {
+      io.out('');
+      io.out('tree:');
+      io.out(dumpAsdfTree(loaded.tree));
+    }
     io.out('');
     io.out('blocks:');
     io.out(blocksSummary(loaded));
@@ -250,6 +254,7 @@ async function renderCommand(
     min?: number;
     max?: number;
     frame?: number;
+    stretch?: 'linear' | 'asinh';
   },
   io: CliIo,
 ): Promise<number> {
@@ -267,11 +272,21 @@ async function renderCommand(
       `unknown colormap "${options.colormap}" (expected "viridis" or "gray")`,
     );
   }
+  if (
+    options.stretch !== undefined &&
+    options.stretch !== 'linear' &&
+    options.stretch !== 'asinh'
+  ) {
+    throw new AsdfError(
+      `unknown stretch "${options.stretch}" (expected "linear" or "asinh")`,
+    );
+  }
   const png = renderNdarray(resolved, {
     colormap: options.colormap ?? 'viridis',
     min: options.min,
     max: options.max,
     frame: options.frame,
+    stretch: options.stretch ?? 'linear',
   });
   const outPath =
     options.out ?? `${path.replace(/[^a-z0-9]+/gi, '_') || 'array'}.png`;
@@ -395,8 +410,10 @@ async function dispatch(args: string[], io: CliIo): Promise<number> {
       version: { type: 'boolean', short: 'v' },
       json: { type: 'boolean' },
       full: { type: 'boolean' },
+      'no-tree': { type: 'boolean' },
       out: { type: 'string' },
       colormap: { type: 'string' },
+      stretch: { type: 'string' },
       min: { type: 'string' },
       max: { type: 'string' },
       frame: { type: 'string' },
@@ -431,7 +448,11 @@ async function dispatch(args: string[], io: CliIo): Promise<number> {
     case 'tui':
       return tuiCommand(rest);
     case 'inspect':
-      return inspectCommand(rest, values.json === true, io);
+      return inspectCommand(
+        rest,
+        { json: values.json === true, noTree: values['no-tree'] === true },
+        io,
+      );
     case 'ndarray':
       return ndarrayCommand(
         rest,
@@ -445,6 +466,7 @@ async function dispatch(args: string[], io: CliIo): Promise<number> {
           json: values.json === true,
           out: values.out,
           colormap: values.colormap as ColormapName | undefined,
+          stretch: values.stretch as 'linear' | 'asinh' | undefined,
           min: numberOrUndefined(values.min, 'min'),
           max: numberOrUndefined(values.max, 'max'),
           frame:
@@ -458,7 +480,11 @@ async function dispatch(args: string[], io: CliIo): Promise<number> {
       return mastCommand(rest, { json: values.json === true, limit }, io);
     default:
       // Bare target: treat as inspect.
-      return inspectCommand(positionals, values.json === true, io);
+      return inspectCommand(
+        positionals,
+        { json: values.json === true, noTree: values['no-tree'] === true },
+        io,
+      );
   }
 }
 

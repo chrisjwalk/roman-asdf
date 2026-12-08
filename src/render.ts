@@ -15,6 +15,12 @@ export type ColormapName = 'gray' | 'viridis';
 export interface RenderOptions {
   /** Colormap; viridis by default. */
   colormap?: ColormapName;
+  /**
+   * Intensity scaling: `linear` (default) maps bounds straight to
+   * black/white; `asinh` compresses the bright end the way astronomy
+   * viewers do, keeping faint structure visible next to bright cores.
+   */
+  stretch?: 'linear' | 'asinh';
   /** Explicit stretch bounds; defaults to a [1, 99] percentile stretch. */
   min?: number;
   max?: number;
@@ -149,6 +155,24 @@ export function renderAsdfArray(
 
   const { lo, hi } = stretchBounds(plane, options);
   const range = hi > lo ? hi - lo : 1;
+  const stretch = options.stretch ?? 'linear';
+  // asinh softening: how aggressively the bright end is compressed.
+  const ASINH_SOFTENING = 10;
+  const mid = (lo + hi) / 2;
+  const halfRange = range / 2;
+
+  const scaled = (value: number): number => {
+    if (!Number.isFinite(value)) return 0; // NaN/Infinity render as black
+    if (stretch === 'asinh') {
+      const t =
+        (Math.asinh(((value - mid) / halfRange) * ASINH_SOFTENING) /
+          Math.asinh(ASINH_SOFTENING) +
+          1) /
+        2;
+      return Math.max(0, Math.min(1, t));
+    }
+    return Math.max(0, Math.min(1, (value - lo) / range));
+  };
 
   // Each row: 1 filter byte + width * 3 RGB bytes.
   const raw = Buffer.alloc((1 + width * 3) * height);
@@ -158,9 +182,7 @@ export function renderAsdfArray(
     raw[rowStart] = 0; // filter: none
     for (let x = 0; x < width; x++) {
       const value = plane[sourceY * width + x]!;
-      const t = Number.isFinite(value)
-        ? Math.max(0, Math.min(1, (value - lo) / range))
-        : 0; // NaN/Infinity render as black
+      const t = scaled(value);
       const [r, g, b] = colormap === 'gray' ? [t, t, t] : viridisRgb(t);
       const offset = rowStart + 1 + x * 3;
       raw[offset] = Math.round(r * 255);

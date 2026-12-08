@@ -137,6 +137,18 @@ describe('renderAsdfArray', () => {
     expect(pixel(png, 100, 99, 0)).toEqual([255, 255, 255]);
   });
 
+  it('stretches with asinh: mid values map to gray 128, bounds to 0/255', () => {
+    const png = renderAsdfArray(Float64Array.from([-10, 0, 10]), [1, 3], {
+      colormap: 'gray',
+      min: -10,
+      max: 10,
+      stretch: 'asinh',
+    });
+    expect(pixel(png, 3, 0, 0)).toEqual([0, 0, 0]); // -10 → 0
+    expect(pixel(png, 3, 1, 0)).toEqual([128, 128, 128]); // mid → 0.5
+    expect(pixel(png, 3, 2, 0)).toEqual([255, 255, 255]); // 10 → 255
+  });
+
   it('renders NaN values as black', () => {
     const png = renderAsdfArray(Float64Array.from([Number.NaN, 5]), [1, 2], {
       colormap: 'gray',

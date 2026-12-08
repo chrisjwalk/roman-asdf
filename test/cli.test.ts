@@ -104,6 +104,20 @@ describe('inspect', () => {
     expect(io.out.join('\n')).toContain('ASDF 1.0.0');
   });
 
+  it('skips the tree dump with --no-tree', async () => {
+    const { code, io } = await run(['inspect', fixtureFile, '--no-tree']);
+    expect(code).toBe(0);
+    const text = io.out.join('\n');
+    expect(text).toContain('ASDF 1.0.0');
+    expect(text).toContain('blocks:');
+    expect(text).not.toContain('tree:');
+    expect(text).not.toContain('ndarray');
+
+    const json = await run(['inspect', fixtureFile, '--no-tree', '--json']);
+    const parsed = JSON.parse(json.io.out.join('\n')) as { tree?: unknown };
+    expect(parsed.tree).toBeUndefined();
+  });
+
   it('emits machine-readable JSON', async () => {
     const { code, io } = await run(['inspect', fixtureFile, '--json']);
     expect(code).toBe(0);
@@ -193,7 +207,29 @@ describe('render', () => {
     expect(png.readUInt32BE(20)).toBe(2); // height
   });
 
-  it('rejects unknown colormaps and bad frames', async () => {
+  it('renders with the asinh stretch', async () => {
+    const out = join(workDir, 'asinh.png');
+    const { code } = await run([
+      'render',
+      fixtureFile,
+      'array0',
+      '--out',
+      out,
+      '--stretch',
+      'asinh',
+      '--min',
+      '0',
+      '--max',
+      '10',
+    ]);
+    expect(code).toBe(0);
+    const png = await readFile(out);
+    expect(png.subarray(0, 8)).toEqual(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    );
+  });
+
+  it('rejects unknown colormaps, stretches and bad frames', async () => {
     const bad = await run([
       'render',
       fixtureFile,
@@ -203,6 +239,16 @@ describe('render', () => {
     ]);
     expect(bad.code).toBe(1);
     expect(bad.io.err.join('\n')).toContain('unknown colormap');
+
+    const stretch = await run([
+      'render',
+      fixtureFile,
+      'array0',
+      '--stretch',
+      'sqrt',
+    ]);
+    expect(stretch.code).toBe(1);
+    expect(stretch.io.err.join('\n')).toContain('unknown stretch');
 
     const frame = await run(['render', fixtureFile, 'array0', '--frame', 'x']);
     expect(frame.code).toBe(1);
