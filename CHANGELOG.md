@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/chrisjwalk/roman-asdf/compare/roman-asdf-v0.1.1...roman-asdf-v0.1.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* support lz4 blocks and float16 arrays found in real Roman files ([#19](https://github.com/chrisjwalk/roman-asdf/issues/19)) ([29b40e1](https://github.com/chrisjwalk/roman-asdf/commit/29b40e1ae96586fde2cf0beb77a60224185cb086))
+
 ## [0.1.1](https://github.com/chrisjwalk/roman-asdf/compare/roman-asdf-v0.1.0...roman-asdf-v0.1.1) (2026-12-07)
 
 
