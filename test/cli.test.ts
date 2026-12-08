@@ -181,6 +181,32 @@ describe('ndarray', () => {
   });
 });
 
+describe('view', () => {
+  it('draws an ndarray as terminal art', async () => {
+    const { code, io } = await run(['view', fixtureFile, 'array0']);
+    expect(code).toBe(0);
+    expect(io.out.join('\n')).toContain('▀');
+  });
+
+  it('honors colormap and stretch options', async () => {
+    const gray = await run([
+      'view',
+      fixtureFile,
+      'array0',
+      '--colormap',
+      'gray',
+      '--stretch',
+      'asinh',
+    ]);
+    expect(gray.code).toBe(0);
+    expect(gray.io.out.join('\n')).toContain('▀');
+
+    const bad = await run(['view', fixtureFile, 'array0', '--stretch', 'sqrt']);
+    expect(bad.code).toBe(1);
+    expect(bad.io.err.join('\n')).toContain('unknown stretch');
+  });
+});
+
 describe('render', () => {
   it('writes a PNG preview of an ndarray', async () => {
     const out = join(workDir, 'picture.png');

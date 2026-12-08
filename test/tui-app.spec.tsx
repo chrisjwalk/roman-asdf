@@ -135,6 +135,7 @@ describe('TuiApp', () => {
     stdin.write('\r'); // open first array
     await waitFor(() => lastFrame()?.includes('shape: [2, 2]') ?? false);
     expect(lastFrame()).toContain('min: 1.5');
+    expect(lastFrame()).toContain('▀'); // terminal picture of the array
     stdin.write('\x1b'); // Esc back to the list
     await waitFor(() => lastFrame()?.includes('❯ array0') ?? false);
   });

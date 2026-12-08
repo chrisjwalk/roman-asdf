@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react';
 import { readFile } from 'node:fs/promises';
-import { Box, Text, useApp, useInput } from 'ink';
+import { Box, Text, useApp, useInput, useStdout } from 'ink';
 
 import { parseBlocks } from './block';
 import { dumpAsdfTree, parseAsdfHeader } from './header';
@@ -19,6 +19,7 @@ import {
 import { findNdarrayNodes, resolveNdarray } from './ndarray';
 import { peekAsdfUrl } from './remote';
 import { sampleDatasets } from './samples';
+import { renderTerminalImage } from './term-image';
 import type { AsdfBlock } from './types';
 
 type Tab = 'overview' | 'tree' | 'arrays' | 'mast';
@@ -39,6 +40,8 @@ interface ArrayDetail {
   min: string;
   max: string;
   preview: string;
+  /** ANSI art of the array, null when it cannot be drawn (<2D). */
+  image: string | null;
 }
 
 function errorMessage(error: unknown): string {
@@ -65,6 +68,7 @@ const SAMPLE_MENU_SIZE = 8;
 
 export function TuiApp({ initialTarget = '' }: { initialTarget?: string }) {
   const { exit } = useApp();
+  const { stdout } = useStdout();
   const [input, setInput] = useState(initialTarget);
   const [manual, setManual] = useState(initialTarget !== '');
   const [sampleIndex, setSampleIndex] = useState(0);
@@ -135,6 +139,14 @@ export function TuiApp({ initialTarget = '' }: { initialTarget?: string }) {
         if (value < min) min = value;
         if (value > max) max = value;
       }
+      let image: string | null = null;
+      if (resolved.shape.length >= 2) {
+        const columns = stdout?.columns ?? 80;
+        image = renderTerminalImage(resolved.data, resolved.shape, {
+          width: Math.min(Math.max(columns - 4, 20), 100),
+          height: 14,
+        });
+      }
       setDetail({
         path: location.path,
         shape: `[${resolved.shape.join(', ')}]`,
@@ -142,6 +154,7 @@ export function TuiApp({ initialTarget = '' }: { initialTarget?: string }) {
         min: String(min),
         max: String(max),
         preview: Array.from(resolved.data.slice(0, 8)).join(', '),
+        image,
       });
     } catch (error) {
       setDetailError(errorMessage(error));
@@ -341,6 +354,7 @@ export function TuiApp({ initialTarget = '' }: { initialTarget?: string }) {
             {detail !== null ? (
               <>
                 <Text bold>{detail.path}</Text>
+                {detail.image !== null && <Text>{detail.image}</Text>}
                 <Text>
                   shape: {detail.shape} · datatype: {detail.datatype}
                 </Text>

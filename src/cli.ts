@@ -19,6 +19,7 @@ import { resolveNdarray } from './ndarray';
 import { peekAsdfUrl } from './remote';
 import { renderNdarray, type ColormapName } from './render';
 import { sampleDatasets } from './samples';
+import { renderTerminalImage } from './term-image';
 import { AsdfError, type AsdfBlock } from './types';
 
 /** Baked in at build time via tsup's define (zwift convention). */
@@ -45,6 +46,7 @@ usage:
   roman-asdf tui [file|url]             same, with an initial target
   roman-asdf inspect <file|url>         print header, tree and blocks
   roman-asdf ndarray <file|url> <path>  resolve one ndarray (e.g. "data")
+  roman-asdf view <file|url> <path>     draw an ndarray in the terminal
   roman-asdf render <file|url> <path>   save a PNG preview of an ndarray
   roman-asdf mast search [target]       search Roman observations
   roman-asdf mast products <obsid>      list observation data products
@@ -57,10 +59,10 @@ options:
   --no-tree         inspect: skip the YAML tree dump (large files)
   --full            ndarray: print every value (not just a preview)
   --out <file.png>  render: output path (default: <path>.png)
-  --colormap <name> render: "viridis" (default) or "gray"
-  --stretch <name>  render: "linear" (default) or "asinh" intensity scaling
-  --min <n> --max <n>  render: stretch bounds (default: 1–99 percentiles)
-  --frame <n>       render: frame of a >2D array, 0-based (default: last)
+  --colormap <name> render/view: "viridis" (default) or "gray"
+  --stretch <name>  render/view: "linear" (default) or "asinh" scaling
+  --min <n> --max <n>  render/view: stretch bounds (default: 1–99 percentiles)
+  --frame <n>       render/view: frame of a >2D array (default: last)
   --limit <n>       mast: page size (default 20 search / 100 products)
   -v, --version     print version
   -h, --help        this help`;
@@ -398,6 +400,43 @@ async function mastCommand(
   }
 }
 
+async function viewCommand(
+  args: string[],
+  options: {
+    colormap?: ColormapName;
+    stretch?: 'linear' | 'asinh';
+    min?: number;
+    max?: number;
+    frame?: number;
+  },
+  io: CliIo,
+): Promise<number> {
+  const [target, path] = args;
+  if (target === undefined || path === undefined) return help(io);
+  const loaded = await loadTarget(target);
+  const node = resolvePath(loaded.tree, path);
+  const resolved = resolveNdarray(node as never, requireBlocks(loaded));
+  if (
+    options.stretch !== undefined &&
+    options.stretch !== 'linear' &&
+    options.stretch !== 'asinh'
+  ) {
+    throw new AsdfError(
+      `unknown stretch "${options.stretch}" (expected "linear" or "asinh")`,
+    );
+  }
+  io.out(
+    renderTerminalImage(resolved.data, resolved.shape, {
+      colormap: options.colormap ?? 'viridis',
+      stretch: options.stretch ?? 'linear',
+      min: options.min,
+      max: options.max,
+      frame: options.frame,
+    }),
+  );
+  return 0;
+}
+
 async function samplesCommand(args: string[], io: CliIo): Promise<number> {
   const datasets = sampleDatasets();
   const [pick] = args;
@@ -516,6 +555,21 @@ async function dispatch(args: string[], io: CliIo): Promise<number> {
       return mastCommand(rest, { json: values.json === true, limit }, io);
     case 'samples':
       return samplesCommand(rest, io);
+    case 'view':
+      return viewCommand(
+        rest,
+        {
+          colormap: values.colormap as ColormapName | undefined,
+          stretch: values.stretch as 'linear' | 'asinh' | undefined,
+          min: numberOrUndefined(values.min, 'min'),
+          max: numberOrUndefined(values.max, 'max'),
+          frame:
+            values.frame === undefined
+              ? undefined
+              : numberOrUndefined(values.frame, 'frame'),
+        },
+        io,
+      );
     default:
       // Bare target: treat as inspect.
       return inspectCommand(

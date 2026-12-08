@@ -39,6 +39,35 @@ export interface RenderBounds {
   hi: number;
 }
 
+export interface StretchParams {
+  lo: number;
+  hi: number;
+  stretch: 'linear' | 'asinh';
+}
+
+// asinh softening: how aggressively the bright end is compressed.
+const ASINH_SOFTENING = 10;
+
+/**
+ * Map one value to [0, 1] under the chosen stretch; non-finite values
+ * map to 0 (black). Shared by the PNG and terminal renderers.
+ */
+export function stretchValue(value: number, params: StretchParams): number {
+  if (!Number.isFinite(value)) return 0;
+  const range = params.hi > params.lo ? params.hi - params.lo : 1;
+  if (params.stretch === 'asinh') {
+    const mid = (params.lo + params.hi) / 2;
+    const halfRange = range / 2;
+    const t =
+      (Math.asinh(((value - mid) / halfRange) * ASINH_SOFTENING) /
+        Math.asinh(ASINH_SOFTENING) +
+        1) /
+      2;
+    return Math.max(0, Math.min(1, t));
+  }
+  return Math.max(0, Math.min(1, (value - params.lo) / range));
+}
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -62,6 +91,18 @@ function pngChunk(type: string, data: Buffer): Buffer {
   const crc = Buffer.alloc(4);
   crc.writeUInt32BE(crc32(body));
   return Buffer.concat([length, body, crc]);
+}
+
+/** Polynomial approximation of the matplotlib viridis colormap on [0, 1]. */
+export function colormapRgb(
+  t: number,
+  colormap: ColormapName,
+): [number, number, number] {
+  if (colormap === 'gray') {
+    const v = Math.max(0, Math.min(1, t));
+    return [v, v, v];
+  }
+  return viridisRgb(t);
 }
 
 /** Polynomial approximation of the matplotlib viridis colormap on [0, 1]. */
@@ -154,24 +195,10 @@ export function renderAsdfArray(
       : data.subarray(frame * planeLength, (frame + 1) * planeLength);
 
   const { lo, hi } = stretchBounds(plane, options);
-  const range = hi > lo ? hi - lo : 1;
-  const stretch = options.stretch ?? 'linear';
-  // asinh softening: how aggressively the bright end is compressed.
-  const ASINH_SOFTENING = 10;
-  const mid = (lo + hi) / 2;
-  const halfRange = range / 2;
-
-  const scaled = (value: number): number => {
-    if (!Number.isFinite(value)) return 0; // NaN/Infinity render as black
-    if (stretch === 'asinh') {
-      const t =
-        (Math.asinh(((value - mid) / halfRange) * ASINH_SOFTENING) /
-          Math.asinh(ASINH_SOFTENING) +
-          1) /
-        2;
-      return Math.max(0, Math.min(1, t));
-    }
-    return Math.max(0, Math.min(1, (value - lo) / range));
+  const params: StretchParams = {
+    lo,
+    hi,
+    stretch: options.stretch ?? 'linear',
   };
 
   // Each row: 1 filter byte + width * 3 RGB bytes.
@@ -182,8 +209,7 @@ export function renderAsdfArray(
     raw[rowStart] = 0; // filter: none
     for (let x = 0; x < width; x++) {
       const value = plane[sourceY * width + x]!;
-      const t = scaled(value);
-      const [r, g, b] = colormap === 'gray' ? [t, t, t] : viridisRgb(t);
+      const [r, g, b] = colormapRgb(stretchValue(value, params), colormap);
       const offset = rowStart + 1 + x * 3;
       raw[offset] = Math.round(r * 255);
       raw[offset + 1] = Math.round(g * 255);
