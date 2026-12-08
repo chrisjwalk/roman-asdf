@@ -20,6 +20,7 @@
  */
 import { inflateSync } from 'node:zlib';
 
+import { decompressLz4Payload } from './lz4';
 import { AsdfError, type AsdfBlock } from './types';
 
 export const BLOCK_MAGIC = new Uint8Array([0xd3, 0x42, 0x4c, 0x4b]);
@@ -112,9 +113,21 @@ export function parseBlockAt(
       );
     }
     data = inflated;
+  } else if (compression === 'lz4') {
+    const raw = buf.subarray(payloadOffset, payloadOffset + Number(usedSize));
+    let inflated: Uint8Array;
+    try {
+      inflated = decompressLz4Payload(raw, Number(dataSize));
+    } catch (cause) {
+      throw new AsdfError(
+        `block at offset ${offset}: lz4 decompression failed: ${(cause as Error).message}`,
+        { cause },
+      );
+    }
+    data = inflated;
   } else {
     throw new AsdfError(
-      `unsupported block compression "${compression}" at offset ${offset} (supported: none, zlib)`,
+      `unsupported block compression "${compression}" at offset ${offset} (supported: none, zlib, lz4)`,
     );
   }
 

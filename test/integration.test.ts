@@ -12,9 +12,33 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { openAsdf, parseAsdfBuffer } from '../src/index';
-import { isTagged, unwrapTag } from '../src/header';
+import { isNdarrayTag, isTagged, unwrapTag } from '../src/header';
 import { resolveNdarray } from '../src/ndarray';
 import type { TaggedValue } from '../src/types';
+
+/** Small local tree walker (findNdarrayNodes ships with the CLI feature). */
+function firstNdarray(value: unknown): TaggedValue | null {
+  if (isTagged(value)) {
+    return isNdarrayTag(value.$tag) ? value : firstNdarray(value.value);
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = firstNdarray(item);
+      if (found !== null) return found;
+    }
+  } else if (typeof value === 'object' && value !== null) {
+    for (const item of Object.values(value)) {
+      const found = firstNdarray(item);
+      if (found !== null) return found;
+    }
+  }
+  return null;
+}
+
+/** Real Roman WCS product (SOC simulated tutorial data, public STScI S3). */
+const ROMAN_WCS_FILE = readFileSync(
+  new URL('./fixtures/real-roman-wcs.asdf', import.meta.url),
+);
 
 const REAL_FILE = readFileSync(
   new URL('./fixtures/real-asdf-6.asdf', import.meta.url),
@@ -84,6 +108,24 @@ describe('real asdf 6.x file (written by the reference implementation)', () => {
     expect(resolved.shape).toEqual([1000]);
     expect(Array.from(resolved.data).slice(0, 4)).toEqual([0, 1, 2, 3]);
     expect(resolved.data[999]).toBe(999);
+  });
+
+  it('parses the real Roman WCS file with lz4-compressed blocks', () => {
+    const parsed = parseAsdfBuffer(ROMAN_WCS_FILE);
+    expect(parsed.version).toBe('1.0.0');
+    expect(parsed.blocks.length).toBeGreaterThan(0);
+    expect(parsed.blocks.some((block) => block.compression === 'lz4')).toBe(
+      true,
+    );
+    // every block decompresses to exactly its dataSize
+    for (const block of parsed.blocks) {
+      expect(BigInt(block.data.length)).toBe(block.dataSize);
+    }
+    // and the ndarrays resolve
+    const ndarray = firstNdarray(parsed.tree);
+    expect(ndarray).not.toBeNull();
+    const resolved = resolveNdarray(ndarray!, parsed.blocks);
+    expect(resolved.data.length).toBeGreaterThan(0);
   });
 
   it('openAsdf reads and parses the same file from disk', async () => {
