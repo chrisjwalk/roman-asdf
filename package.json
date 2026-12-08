@@ -29,6 +29,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "cli": "npm run build && node dist/cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
