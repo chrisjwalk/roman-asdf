@@ -181,8 +181,11 @@ describe('resolveNdarray', () => {
     );
 
     expect(() =>
-      resolveNdarray({ datatype: 'float16', shape: [1] } as never, file.blocks),
-    ).toThrow(/unsupported ndarray datatype "float16"/);
+      resolveNdarray(
+        { datatype: 'float128', shape: [1] } as never,
+        file.blocks,
+      ),
+    ).toThrow(/unsupported ndarray datatype "float128"/);
 
     expect(() =>
       resolveNdarray(
