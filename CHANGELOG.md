@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/chrisjwalk/roman-asdf/compare/roman-asdf-v0.1.0...roman-asdf-v0.1.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* v0.1.1 review findings (block sizes, MAST encoding, marker scan, int8) ([#14](https://github.com/chrisjwalk/roman-asdf/issues/14)) ([9571a31](https://github.com/chrisjwalk/roman-asdf/commit/9571a31978867ef6d4d97af54c700e329115c833))
+
 ## [0.1.0](https://github.com/chrisjwalk/roman-asdf/compare/roman-asdf-v0.0.1...roman-asdf-v0.1.0) (2026-12-07)
 
 
